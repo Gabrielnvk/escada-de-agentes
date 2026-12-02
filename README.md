@@ -21,11 +21,11 @@ o passo irreversível traz a automação de volta para um degrau abaixo, com mui
 
 1. Preencha o [`diagnostico.md`](diagnostico.md) com **uma** automação que você quer ter.
 2. Abra o exemplo do degrau em que ela caiu e adapte o texto para o seu caso.
-3. Funciona no Claude, no ChatGPT ou no Gemini. Cada exemplo tem o arquivo para o Claude
+3. Funciona no Claude, no ChatGPT ou no Gemini. Os exemplos dos degraus 1 e 2 têm o arquivo para o Claude
    (`SKILL.md`) e uma seção com o texto portátil para os outros dois.
 
-Nenhum exemplo precisa de programação. O Degrau 3 usa uma ferramenta de integração
-(n8n, Make ou Zapier), montada arrastando blocos.
+Os degraus 1 e 2 não precisam de programação. O Degrau 3 é código: o exemplo é um script
+curto com o Claude Agent SDK, pronto para rodar.
 
 ## Exemplos
 
@@ -33,7 +33,7 @@ Nenhum exemplo precisa de programação. O Degrau 3 usa uma ferramenta de integr
 |---|---|---|---|---|
 | 1 | [Ata de reunião](degrau-1/ata-de-reuniao/) | Você cola as anotações no chat | Nenhum (a ata volta para você) | Baixo: você lê antes de mandar |
 | 2 | [Radar semanal de concorrentes](degrau-2/radar-semanal/) | Toda segunda às 8h | Planilha com coluna de ID | Médio: uma linha errada se apaga |
-| 3 | [Lead do formulário → resposta qualificada](degrau-3/lead-do-formulario/) | Formulário enviado | Planilha ou CRM; banco quando o volume crescer | Alto: e-mail enviado não volta. **Trava:** uma pessoa aprova antes do envio |
+| 3 | [Lead do formulário → resposta qualificada](degrau-3/lead-do-formulario/) | Lead chega (evento) | Banco próprio (SQLite) com id e status: não processa o mesmo lead duas vezes | Alto: e-mail enviado não volta. **Trava em código:** uma pessoa aprova no terminal antes do envio |
 
 ## Um aviso antes de começar
 
