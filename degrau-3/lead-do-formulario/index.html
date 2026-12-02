@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RotaCerta · Fale com a gente</title>
+<style>
+  body { font: 17px system-ui, sans-serif; max-width: 34rem; margin: 0 auto; padding: 1rem; color: #1a1a1a; }
+  input, textarea, button { font: inherit; width: 100%; box-sizing: border-box; padding: .7rem; margin: .3rem 0; border: 1px solid #bbb; border-radius: .5rem; }
+  button { background: #1a1a1a; color: #fff; border: 0; }
+  button:disabled { opacity: .5; }
+  #conversa { display: none; }
+  #mensagens p { padding: .6rem .8rem; border-radius: .8rem; margin: .4rem 0; white-space: pre-wrap; }
+  .lead { background: #e8eefc; margin-left: 15% !important; }
+  .agente { background: #f1f1f1; margin-right: 15% !important; }
+  .aviso { color: #a33; font-size: .9rem; }
+</style>
+<h1>RotaCerta</h1>
+<p>Gestão de frota para transportadoras. Conte o que você precisa e a gente responde agora.</p>
+
+<form id="formulario">
+  <label>Nome <input name="nome" required maxlength="80"></label>
+  <label>Empresa <input name="empresa" maxlength="80"></label>
+  <label>E-mail <input name="email" type="email" required maxlength="120"></label>
+  <label>Mensagem <textarea name="mensagem" required maxlength="800" rows="4"></textarea></label>
+  <button>Enviar</button>
+</form>
+
+<section id="conversa">
+  <div id="mensagens"></div>
+  <form id="chat"><input name="mensagem" required maxlength="800" placeholder="Escreva aqui" autocomplete="off"><button>Enviar</button></form>
+</section>
+
+<script>
+  let leadId = null;
+  const $ = (s) => document.querySelector(s);
+  const mostrar = (texto, quem) => { const p = document.createElement("p"); p.className = quem; p.textContent = texto; $("#mensagens").append(p); p.scrollIntoView(); return p; };
+
+  async function postar(caminho, dados, form) {
+    const botao = form.querySelector("button"); botao.disabled = true;
+    const digitando = mostrar("digitando…", "agente");
+    try {
+      const r = await fetch(caminho, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(dados) });
+      const j = await r.json();
+      digitando.textContent = j.resposta ?? j.erro;
+      if (!r.ok) digitando.className = "agente aviso";
+      return j;
+    } catch { digitando.textContent = "Sem conexão. Tente de novo."; digitando.className = "agente aviso"; }
+    finally { botao.disabled = false; }
+  }
+
+  $("#formulario").onsubmit = async (e) => {
+    e.preventDefault();
+    const dados = Object.fromEntries(new FormData(e.target));
+    $("#conversa").style.display = "block";
+    mostrar(dados.mensagem, "lead");
+    const j = await postar("/lead", dados, e.target);
+    if (j?.id) { leadId = j.id; e.target.style.display = "none"; }
+  };
+
+  $("#chat").onsubmit = async (e) => {
+    e.preventDefault();
+    const campo = e.target.mensagem, mensagem = campo.value; campo.value = "";
+    mostrar(mensagem, "lead");
+    await postar("/chat", { id: leadId, mensagem }, e.target);
+  };
+</script>
+</html>

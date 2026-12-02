@@ -27,8 +27,8 @@ o passo irreversível traz a automação de volta para um degrau abaixo, com mui
 Cada exemplo tem um `PROMPT.md`: o pedido que você cola na IA para ela construir o exemplo
 do zero. O arquivo pronto ao lado é a referência.
 
-Os degraus 1 e 2 não precisam de programação. O Degrau 3 é código: o exemplo é um script
-curto com o Claude Agent SDK, pronto para rodar.
+Os degraus 1 e 2 não precisam de programação. O Degrau 3 é código: o exemplo é um site
+pequeno (formulário + conversa com o agente + página de aprovação), pronto para publicar numa VPS.
 
 ## Exemplos
 
@@ -36,7 +36,7 @@ curto com o Claude Agent SDK, pronto para rodar.
 |---|---|---|---|---|
 | 1 | [Ata de reunião](degrau-1/ata-de-reuniao/) | Você cola as anotações no chat | Nenhum (a ata volta para você) | Baixo: você lê antes de mandar |
 | 2 | [Radar semanal de concorrentes](degrau-2/radar-semanal/) | Toda segunda às 8h | Planilha com coluna de ID | Médio: uma linha errada se apaga |
-| 3 | [Lead do formulário → resposta qualificada](degrau-3/lead-do-formulario/) | Lead chega (evento) | Banco próprio (SQLite) com id e status: não processa o mesmo lead duas vezes | Alto: e-mail enviado não volta. **Trava em código:** uma pessoa aprova no terminal antes do envio |
+| 3 | [Lead do formulário → conversa com o agente](degrau-3/lead-do-formulario/) | Lead envia o formulário (evento) | Banco próprio (SQLite): leads, mensagens, ações pendentes | Alto: reunião marcada e proposta enviada não voltam. **Trava em código:** o agente só cria um pedido pendente; uma pessoa aprova na página `/admin` |
 
 ## Um aviso antes de começar
 
