@@ -78,8 +78,12 @@ try {
       maxTurns: 4,
     },
   })) {
-    if (msg.type === "result") console.log(`\nFim: ${msg.subtype}, custo US$ ${msg.total_cost_usd.toFixed(4)}`);
+    if (msg.type === "result" && !msg.is_error) console.log(`\nFim: ${msg.subtype}, custo US$ ${msg.total_cost_usd.toFixed(4)}`);
   }
+} catch (e) {
+  console.error(`\nNão deu para falar com o modelo: ${(e as Error).message.split("\n")[0]}`);
+  console.error("Confira a ANTHROPIC_API_KEY e a conexão, e rode de novo.");
+  process.exitCode = 1;
 } finally {
   // Falhou no meio (rede, chave)? Libera o id para tentar de novo.
   db.prepare("DELETE FROM leads WHERE id = ? AND status = 'processando'").run(lead.id);

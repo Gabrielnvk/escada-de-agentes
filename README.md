@@ -24,6 +24,9 @@ o passo irreversível traz a automação de volta para um degrau abaixo, com mui
 3. Funciona no Claude, no ChatGPT ou no Gemini. Os exemplos dos degraus 1 e 2 têm o arquivo para o Claude
    (`SKILL.md`) e uma seção com o texto portátil para os outros dois.
 
+Cada exemplo tem um `PROMPT.md`: o pedido que você cola na IA para ela construir o exemplo
+do zero. O arquivo pronto ao lado é a referência.
+
 Os degraus 1 e 2 não precisam de programação. O Degrau 3 é código: o exemplo é um script
 curto com o Claude Agent SDK, pronto para rodar.
 
