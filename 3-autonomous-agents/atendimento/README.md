@@ -72,6 +72,8 @@ num chat (órbita próxima) antes de colocar aqui, onde ela roda sem ninguém ve
 | `ADMIN_TOKEN` | Senha do `/admin`, mínimo 12 caracteres. Obrigatória |
 | `LEITURA_TOKEN` | Opcional. Senha só de leitura para `GET /resumo`, mínimo 12 caracteres, diferente do `ADMIN_TOKEN`. Sem ela o `/resumo` fica fechado |
 | `DADOS_DIR` | Pasta do banco e da `saida/` (padrão: a pasta do código). Em Railway/Render, aponte para um volume |
+| `GOOGLE_SA_JSON` | Opcional. Chave JSON (ou base64) de uma conta de serviço do Google com delegação no domínio, escopo só `https://www.googleapis.com/auth/calendar.events` |
+| `GOOGLE_AGENDA_USUARIO` | Opcional, junto com a anterior. E-mail cujo calendário recebe a call. Com as duas, aprovar uma reunião cria o evento de 30 min com Meet e convida o lead; sem elas, só grava em `saida/` |
 | `PORT` | Porta (padrão 3000) |
 | `LEADS_POR_DIA` | Teto de leads novos por dia (padrão 300) |
 | `REQ_POR_MINUTO_POR_IP` | Teto por IP (padrão 120). Folgado de propósito: a sala inteira no mesmo Wi-Fi sai pelo mesmo IP |
