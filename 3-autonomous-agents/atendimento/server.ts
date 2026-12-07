@@ -471,7 +471,7 @@ th{font:500 12px/1 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform
 .morno{color:var(--accent-light);border-color:var(--accent-light)}
 .aprovada{color:var(--accent-light)}.recusada{color:var(--error)}
 .metricas{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
-.num{font:700 34px/1 'Inter Tight',system-ui,sans-serif;letter-spacing:-.02em}
+.num{font:700 30px/1 'Inter Tight',system-ui,sans-serif;letter-spacing:-.02em;white-space:nowrap}
 .alerta{border-color:var(--error)}.alerta .num{color:var(--error)}
 .feed{margin-top:18px;font-size:15px}.mono{font:500 13px/1.4 'JetBrains Mono',monospace;color:var(--muted);white-space:nowrap}
 .ev-modelo{color:var(--accent-light);border-color:var(--accent-light)}.ev-trava,.ev-decisao{color:#fff;background:var(--accent);border-color:var(--accent)}
