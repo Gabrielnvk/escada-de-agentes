@@ -98,7 +98,7 @@ Alguém **vai** tentar quebrar. O que está no código:
 
 - 12 mensagens por conversa; depois disso o servidor responde sem chamar o modelo.
 - 800 caracteres por mensagem; corpo do pedido até 10 KB.
-- Teto de tokens por resposta (1024) e de leads por dia.
+- Teto de tokens por resposta (2048) e de leads por dia.
 - Limite por IP e uma mensagem por vez por conversa.
 - O id da conversa é aleatório (UUID): ninguém continua a conversa de outra pessoa.
 - `/admin` exige o token; todo texto do lead é escapado no HTML (um nome `<script>` aparece como texto).

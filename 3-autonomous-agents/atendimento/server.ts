@@ -28,7 +28,7 @@ const LEITURA_TOKEN = process.env.LEITURA_TOKEN ?? "";
 // LIMITES para uma sala cheia (alguém VAI tentar quebrar)
 const MAX_TURNOS = 12;          // mensagens do lead por conversa
 const MAX_CARACTERES = 800;     // por mensagem
-const MAX_TOKENS = 1024;        // teto de resposta do modelo
+const MAX_TOKENS = 2048;        // teto de resposta (o Haiku 5.5 pensa antes de responder, e isso conta aqui)
 const LEADS_POR_DIA = Number(process.env.LEADS_POR_DIA ?? 300);
 // Todo mundo na mesma rede Wi-Fi sai pelo mesmo IP: o limite por IP tem que ser folgado.
 const REQ_POR_MINUTO_POR_IP = Number(process.env.REQ_POR_MINUTO_POR_IP ?? 120);
@@ -191,18 +191,60 @@ function resumo() {
   };
 }
 
+// Tela projetada na apresentação: só o primeiro nome aparece (a sessão é gravada).
+const primeiroNome = (n: unknown) => String(n ?? "").trim().split(/\s+/)[0] ?? "";
+const ROTULO: Record<string, string> = { agendar_reuniao: "Reunião", enviar_proposta: "Proposta" };
 function paginaAdmin(): string {
   const pend = db.prepare("SELECT a.*, l.nome, l.empresa FROM acoes_pendentes a JOIN leads l ON l.id = a.lead_id WHERE status = 'pendente' ORDER BY a.id").all();
+  const feitas = db.prepare("SELECT a.*, l.nome FROM acoes_pendentes a JOIN leads l ON l.id = a.lead_id WHERE status != 'pendente' ORDER BY a.decidido DESC LIMIT 8").all();
   const leads = db.prepare("SELECT * FROM leads ORDER BY criado DESC LIMIT 50").all();
   const botoes = (id: unknown) => ["aprovar", "recusar"].map((d) =>
     `<form method="post" action="/admin/decidir"><input type="hidden" name="token" value="${esc(ADMIN_TOKEN)}">` +
-    `<input type="hidden" name="id" value="${esc(id)}"><button name="decisao" value="${d}">${d === "aprovar" ? "Aprovar" : "Recusar"}</button></form>`).join("");
-  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="10">
-<title>Admin</title><style>body{font:16px system-ui;margin:2rem}td,th{border-bottom:1px solid #ddd;padding:.4rem;text-align:left;vertical-align:top}form{display:inline}button{margin-right:.3rem}</style>
-<h1>Ações pendentes (${pend.length})</h1><table><tr><th>#</th><th>Lead</th><th>Ação</th><th>Dados</th><th></th></tr>
-${pend.map((a) => `<tr><td>${esc(a.id)}</td><td>${esc(a.nome)}<br><small>${esc(a.empresa)}</small></td><td>${esc(a.tipo)}</td><td>${esc(a.dados)}</td><td>${botoes(a.id)}</td></tr>`).join("")}</table>
-<h2>Leads (${leads.length})</h2><table><tr><th>Nome</th><th>Empresa</th><th>Classificação</th><th>Turnos</th></tr>
-${leads.map((l) => `<tr><td>${esc(l.nome)}</td><td>${esc(l.empresa)}</td><td>${esc(l.classificacao ?? "…")}<br><small>${esc(l.motivo)}</small></td><td>${esc(l.turnos)}</td></tr>`).join("")}</table>`;
+    `<input type="hidden" name="id" value="${esc(id)}"><button class="${d}" name="decisao" value="${d}">${d === "aprovar" ? "Aprovar" : "Recusar"}</button></form>`).join("");
+  const dados = (j: unknown) => { try { return Object.values(JSON.parse(String(j))).map((v) => esc(v)).join(" · "); } catch { return esc(j); } };
+  return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="10">
+<title>Admin · Sistemio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#08080D;--card:#101018;--card2:#16161F;--ink:#F4F2EC;--muted:#8B8A97;--line:#24243A;--accent:#1F4FE0;--accent-light:#5B7FFF;--error:#FF6B5E;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.45 Inter,system-ui,sans-serif;padding:40px clamp(18px,4vw,64px)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font:600 20px/1 'Inter Tight',system-ui,sans-serif}
+.brand svg{width:34px;height:34px}
+.k{font:500 12px/1 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1{font:700 clamp(28px,3.4vw,46px)/1.1 'Inter Tight',system-ui,sans-serif;letter-spacing:-.025em;margin:28px 0 8px}
+h2{font:600 22px/1.2 'Inter Tight',system-ui,sans-serif;margin:44px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;margin-top:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.pend{border-color:var(--error)}
+.pend .k{color:var(--error)}
+.quem{font:600 20px/1.2 'Inter Tight',system-ui,sans-serif}
+.sub{color:var(--muted);font-size:15px}
+.acoes{display:flex;gap:10px;margin-top:6px}
+button{font:600 16px/1 Inter,system-ui,sans-serif;border:0;border-radius:10px;padding:13px 18px;cursor:pointer}
+.aprovar{background:var(--accent);color:#fff}
+.recusar{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.vazio{color:var(--muted);margin-top:16px}
+table{width:100%;border-collapse:collapse}
+td,th{border-bottom:1px solid var(--line);padding:12px 10px;text-align:left;vertical-align:top}
+th{font:500 12px/1 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tag{font:500 12px/1 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;padding:6px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.quente{color:#fff;background:var(--accent);border-color:var(--accent)}
+.morno{color:var(--accent-light);border-color:var(--accent-light)}
+.aprovada{color:var(--accent-light)}.recusada{color:var(--error)}
+</style>
+<div class="top"><div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-16 50 50)"><ellipse cx="50" cy="50" rx="40" ry="19" fill="none" stroke="#F4F2EC" stroke-opacity=".3" stroke-width="2.6"/><circle cx="82.77" cy="60.90" r="6" fill="#5B7FFF"/></g><circle cx="50" cy="50" r="10" fill="#1F4FE0"/></svg>Sistemio</div>
+<div class="k">Admin · atualiza a cada 10 s · ${leads.length} conversas</div></div>
+<h1>${pend.length ? `${pend.length} pedido${pend.length > 1 ? "s" : ""} esperando você` : "Nada esperando aprovação"}</h1>
+<p class="sub">O agente pediu. Nada acontece até alguém clicar em Aprovar.</p>
+${pend.length ? `<div class="grid">${pend.map((a) => `<div class="card pend"><div class="k">#${esc(a.id)} · ${esc(ROTULO[String(a.tipo)] ?? a.tipo)} · pendente</div>
+<div class="quem">${esc(primeiroNome(a.nome))}${a.empresa ? ` <span class="sub">· ${esc(a.empresa)}</span>` : ""}</div><div class="sub">${dados(a.dados)}</div><div class="acoes">${botoes(a.id)}</div></div>`).join("")}</div>` : ""}
+${feitas.length ? `<h2>Decididos</h2><table><tr><th>#</th><th>Pessoa</th><th>Pedido</th><th>Decisão</th></tr>${feitas.map((a) => `<tr><td>${esc(a.id)}</td><td>${esc(primeiroNome(a.nome))}</td><td>${esc(ROTULO[String(a.tipo)] ?? a.tipo)}</td><td class="${esc(a.status)}">${esc(a.status)}</td></tr>`).join("")}</table>` : ""}
+<h2>Conversas</h2>${leads.length ? `<table><tr><th>Pessoa</th><th>Empresa</th><th>Classificação</th><th>Mensagens</th></tr>
+${leads.map((l) => `<tr><td>${esc(primeiroNome(l.nome))}</td><td>${esc(l.empresa)}</td><td><span class="tag ${esc(l.classificacao ?? "")}">${esc(String(l.classificacao ?? "…").replace("_", " "))}</span><div class="sub" style="margin-top:6px">${esc(l.motivo)}</div></td><td>${esc(l.turnos)}</td></tr>`).join("")}</table>` : `<p class="vazio">Ninguém conversou ainda.</p>`}
+</html>`;
 }
 
 createServer(async (req, res) => {
