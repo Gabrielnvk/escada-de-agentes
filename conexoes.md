@@ -41,4 +41,4 @@ Um servidor MCP de banco (Postgres, MySQL, SQLite) deixa o agente consultar em S
 |---|---|
 | Só ler | Conecte, com o menor acesso possível |
 | Escrever algo que se desfaz | Conecte e registre tudo que ele escreveu |
-| Escrever algo que não volta (e-mail, pagamento, pedido) | A ferramenta só cria um pedido pendente; uma pessoa aprova. Veja a [órbita distante](3-autonomous-agents/lead-do-formulario/) |
+| Escrever algo que não volta (e-mail, pagamento, pedido) | A ferramenta só cria um pedido pendente; uma pessoa aprova. Veja a [órbita distante](3-autonomous-agents/atendimento/) |

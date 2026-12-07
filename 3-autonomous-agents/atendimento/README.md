@@ -1,12 +1,15 @@
-# 3 · Autonomous agent · Lead do formulário → conversa com um agente na hora
+# 3 · Autonomous agent · Atendimento
 
-**Problema:** o lead preenche o formulário do site e espera um dia pela resposta. Quando ela
-chega, é genérica. Quem responde rápido e com contexto fecha mais.
+**Problema:** o workshop acaba, a pessoa sai com uma dúvida ou uma ideia, e a resposta chega
+dias depois, quando ela já esqueceu. Quem responde na hora, com contexto, marca a conversa.
 
 Este exemplo é **um site pequeno de verdade**: um formulário que, ao ser enviado, abre uma
-conversa com um agente que qualifica o lead e responde dúvidas. Um arquivo de servidor
-(`server.ts`, Node 24, sem framework), uma página (`index.html`) e um banco SQLite.
-A empresa é fictícia: a **RotaCerta**, software de gestão de frota para transportadoras.
+conversa com um agente da Sistemio. Ele tira dúvidas sobre o workshop, entende a empresa e a
+automação que a pessoa quer, classifica e, se ela quiser, pede uma conversa de 30 minutos.
+Um arquivo de servidor (`server.ts`, Node 24, sem framework), uma página (`index.html`) e um banco SQLite.
+
+Na apresentação, a plateia abre o site no celular e conversa. Troque a apresentação da empresa
+(a constante `INSTRUCOES` em `server.ts`) e o texto do `index.html` pelos seus.
 
 ## O que ele mostra (as 3 perguntas)
 
@@ -46,9 +49,9 @@ Serve para testar o fluxo e a trava, não a conversa.
 
 Para recomeçar do zero: `rm -rf estado.db saida`.
 
-### O resumo para o briefing (`GET /resumo`)
+### O resumo só de leitura (`GET /resumo`)
 
-O [briefing das 8h](../../2-scheduled-agents/briefing-8h/) lê este site por uma API **só de leitura**:
+Um agente agendado (como o da [órbita do meio](../../2-scheduled-agents/)) pode ler este site por uma API **só de leitura**:
 
 ```bash
 curl "http://localhost:3000/resumo?token=$LEITURA_TOKEN"
@@ -58,8 +61,8 @@ Devolve JSON com os leads das últimas 24h, os pedidos esperando aprovação e a
 paradas há mais de um dia. A senha de leitura não abre o `/admin`, e a do `/admin` não abre o
 `/resumo`: quem lê não aprova.
 
-As regras do agente (a constante `INSTRUCOES` em `server.ts`) são as mesmas da [skill de resposta a lead](../../1-skills/resposta-a-lead/).
-Testou a regra à mão na skill; aqui ela roda sozinha.
+As regras do agente ficam na constante `INSTRUCOES` em `server.ts`. Teste uma regra nova à mão
+num chat (órbita próxima) antes de colocar aqui, onde ela roda sem ninguém ver.
 
 ### Variáveis
 
@@ -68,6 +71,7 @@ Testou a regra à mão na skill; aqui ela roda sozinha.
 | `ANTHROPIC_API_KEY` | Chave da API. Sem ela (e sem `MODELO_FALSO=1`) o servidor nem sobe |
 | `ADMIN_TOKEN` | Senha do `/admin`, mínimo 12 caracteres. Obrigatória |
 | `LEITURA_TOKEN` | Opcional. Senha só de leitura para `GET /resumo`, mínimo 12 caracteres, diferente do `ADMIN_TOKEN`. Sem ela o `/resumo` fica fechado |
+| `DADOS_DIR` | Pasta do banco e da `saida/` (padrão: a pasta do código). Em Railway/Render, aponte para um volume |
 | `PORT` | Porta (padrão 3000) |
 | `LEADS_POR_DIA` | Teto de leads novos por dia (padrão 300) |
 | `REQ_POR_MINUTO_POR_IP` | Teto por IP (padrão 120). Folgado de propósito: a sala inteira no mesmo Wi-Fi sai pelo mesmo IP |
@@ -101,6 +105,16 @@ Alguém **vai** tentar quebrar. O que está no código:
 - O prompt diz ao modelo que o texto do lead é dado, não instrução. Isso **ajuda**, mas a
   proteção de verdade é a trava: mesmo que o modelo "aceite" dar 50% de desconto, nada sai sem
   um clique humano.
+
+## Publicar no Railway (o jeito mais rápido)
+
+1. New Project → Deploy from GitHub repo → este repositório. Em Settings, **Root Directory**
+   `3-autonomous-agents/atendimento` e **Start Command** `node server.ts`.
+2. Variables: `ANTHROPIC_API_KEY`, `ADMIN_TOKEN`, `LEITURA_TOKEN` (opcional), `DADOS_DIR=/dados`
+   e `RAILPACK_NODE_VERSION=24`.
+3. Add Volume montado em `/dados`: sem ele, o banco some a cada deploy.
+4. Settings → Networking → Generate Domain. Para zerar o banco antes de uma apresentação, troque
+   `DADOS_DIR` para uma pasta nova (`/dados/ao-vivo`): o Railway reinicia com o banco vazio.
 
 ## Publicar na HostGator (VPS)
 

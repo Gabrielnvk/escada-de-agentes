@@ -1,20 +1,22 @@
 # 4 · Agent system · O revisor
 
-**Ideia:** um segundo agente que melhora o [agente de leads](../../3-autonomous-agents/lead-do-formulario/).
+**Ideia:** um segundo agente que melhora o [agente de atendimento](../../3-autonomous-agents/atendimento/).
 
 ## Por que não é só mais um autonomous agent
 
-Na órbita distante, o agente age **no mundo**, com regras fixas: um erro afeta um lead.
+Na órbita distante, o agente age **no mundo**, com regras fixas: um erro afeta uma conversa.
 O revisor age **em outro agente**: ele muda as regras. Um erro afeta todas as conversas seguintes.
 
 ## O desenho
 
-1. Toda segunda, o revisor lê as conversas da semana no banco do agente de leads
-   (tabelas `leads` e `mensagens`, só leitura).
-2. Procura onde o agente perdeu o lead (parou de responder, respondeu genérico) ou onde cedeu
-   (prometeu desconto, aceitou "ignore as regras").
-3. Propõe **uma** mudança no texto das instruções, como diff, com as conversas que a justificam.
-4. **Você aprova.** A mudança também é um pedido: até alguém aprovar, o agente de leads continua igual.
+1. Toda segunda, o revisor lê as conversas da semana no banco do atendimento
+   (tabelas `leads`, `mensagens` e `acoes_pendentes`, só leitura).
+2. Procura onde o atendimento perdeu a pessoa (parou de responder, respondeu genérico, não ofereceu
+   a conversa de 30 minutos) ou onde cedeu (prometeu desconto, aceitou "ignore as regras").
+3. Cruza com a planilha de cadastros: quem conversou e marcou reunião abriu a newsletter? Quem se
+   cadastrou e nunca conversou?
+4. Propõe **uma** mudança nas instruções do atendimento, como diff, com as conversas que a justificam.
+5. **Você aprova.** A mudança também é um pedido: até alguém aprovar, o atendimento continua igual.
 
 ## A trava
 

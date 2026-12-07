@@ -15,7 +15,7 @@ Quanto mais longe de você o agente roda, mais trava ele precisa.
 | **Quanto custa um erro?** | Baixo | Médio: dá para refazer | Não volta: precisa de trava no código, não só no prompt |
 
 **Regra:** a resposta mais à direita em qualquer linha define a órbita do sistema inteiro.
-Um briefing que roda todo dia (órbita do meio) mas responde e-mail de cliente sozinho é órbita distante.
+Uma newsletter que roda toda segunda (órbita do meio) mas envia sozinha para a lista é órbita distante.
 
 **Ferramenta não define órbita.** Skill, MCP, API e banco de dados aparecem em qualquer uma.
 O que muda é a distância entre você e o agente. Veja [`conexoes.md`](conexoes.md).
@@ -35,21 +35,20 @@ agente + página de aprovação), pronto para publicar.
 
 ## Exemplos
 
-Os quatro exemplos são **o mesmo negócio visto de distâncias diferentes**: a RotaCerta, uma empresa
-fictícia de software de frota, e os leads que chegam pelo site dela. Você começa respondendo um lead
-à mão com uma skill, passa a receber um briefing todo dia, entrega a conversa para um agente e,
-por fim, põe um segundo agente para revisar o primeiro.
+Todos os exemplos usam **o mesmo sistema de verdade**: a tabela de cadastros de um workshop
+(`Data | Nome | E-mail | Newsletter | Origem`) e as pessoas que estão nela. Você vê a mesma tabela
+de distâncias cada vez maiores.
 
 | Pasta | Exemplo | Dispara | Quem vê antes de valer | Custo do erro |
 |---|---|---|---|---|
-| [`1-skills`](1-skills/) | [Resposta a lead](1-skills/resposta-a-lead/): você cola o lead, ele classifica e rascunha | Você | Você, antes de mandar | Baixo |
-| [`2-scheduled-agents`](2-scheduled-agents/) | [Briefing das 8h](2-scheduled-agents/briefing-8h/): agenda, e-mail e o resumo do site de leads | Todo dia útil às 8h | Você, quando lê o briefing | Médio: ele só lê, não age |
-| [`3-autonomous-agents`](3-autonomous-agents/) | [Lead do formulário](3-autonomous-agents/lead-do-formulario/): o site conversa sozinho com o lead | O lead envia o formulário | Ninguém vê cada conversa. **Trava em código:** reunião e proposta só saem com aprovação no `/admin` | Alto: reunião marcada e proposta enviada não voltam |
-| [`4-agent-system`](4-agent-system/) | [O revisor](4-agent-system/revisor/): lê as conversas e propõe mudança no prompt do agente | Toda segunda | Você aprova cada mudança no prompt | Um erro afeta todas as conversas seguintes |
+| [`0-chao`](0-chao/) | [Perguntar ao chat](0-chao/): "quantas pessoas se cadastraram hoje?" | Você | Você | Sem conexão, ele chuta |
+| [`1-skills`](1-skills/) | [Boas-vindas](1-skills/boas-vindas/): um rascunho de e-mail por pessoa, revisado e sem cara de spam | Você | Você, antes de enviar | Baixo |
+| [`2-scheduled-agents`](2-scheduled-agents/) | [Newsletter semanal](2-scheduled-agents/newsletter-semanal/): toda segunda, a edição pronta como rascunho, só para quem aceitou | Toda segunda, 7h | Você, antes de enviar | Médio: até você enviar, nada saiu |
+| [`3-autonomous-agents`](3-autonomous-agents/) | [Atendimento](3-autonomous-agents/atendimento/): um site onde quem saiu do workshop conversa com um agente | A pessoa envia o formulário | Ninguém vê cada conversa. **Trava em código:** reunião e proposta só saem com aprovação no `/admin` | Alto: reunião marcada e proposta enviada não voltam |
+| [`4-agent-system`](4-agent-system/) | [O revisor](4-agent-system/revisor/): lê as conversas e propõe mudança nas regras do atendimento | Toda segunda | Você aprova cada mudança | Um erro afeta todas as conversas seguintes |
 
-Como eles se falam: as regras da skill (1) são as mesmas do prompt do agente (3). O briefing (2) lê
-o resumo do site (3) por uma API só de leitura. O revisor (4) lê o banco do site (3) e propõe mudanças
-nessas mesmas regras.
+Repare na newsletter: se ela **enviasse** sozinha, ninguém veria antes de valer, e ela pularia para
+a órbita distante mesmo rodando no relógio.
 
 ## Um aviso antes de começar
 
