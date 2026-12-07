@@ -29,9 +29,9 @@
   input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
   button { font: 600 17px/1 var(--sans); color: #fff; background: var(--accent); border: 0; border-radius: 10px; padding: 16px; cursor: pointer; }
   button:disabled { opacity: .55; cursor: default; }
-  #conversa { display: none; }
+  #conversa { display: none; padding-bottom: 8px; }
   #mensagens { display: flex; flex-direction: column; gap: 10px; }
-  #mensagens p { max-width: 86%; padding: 12px 14px; border-radius: 14px; font-size: 16px; line-height: 1.5; white-space: pre-wrap; }
+  #mensagens p { scroll-margin-bottom: 96px; max-width: 86%; padding: 12px 14px; border-radius: 14px; font-size: 16px; line-height: 1.5; white-space: pre-wrap; }
   .lead { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
   .agente { align-self: flex-start; background: var(--card2); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
   .agente::before { content: "agente"; display: block; font: 500 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
