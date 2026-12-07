@@ -33,7 +33,7 @@ const LEADS_POR_DIA = Number(process.env.LEADS_POR_DIA ?? 300);
 // Todo mundo na mesma rede Wi-Fi sai pelo mesmo IP: o limite por IP tem que ser folgado.
 const REQ_POR_MINUTO_POR_IP = Number(process.env.REQ_POR_MINUTO_POR_IP ?? 120);
 
-// 1. ESTADO: banco próprio. Três tabelas, nada mais.
+// 1. ESTADO: banco próprio. Quatro tabelas, nada mais.
 const db = new DatabaseSync(join(DADOS, "estado.db"));
 db.exec(`
   CREATE TABLE IF NOT EXISTS leads (id TEXT PRIMARY KEY, nome TEXT, empresa TEXT, email TEXT,
@@ -42,6 +42,8 @@ db.exec(`
     criado TEXT DEFAULT (datetime('now')));
   CREATE TABLE IF NOT EXISTS acoes_pendentes (id INTEGER PRIMARY KEY, lead_id TEXT, tipo TEXT, dados TEXT,
     status TEXT DEFAULT 'pendente', criado TEXT DEFAULT (datetime('now')), decidido TEXT);
+  CREATE TABLE IF NOT EXISTS avisos (id INTEGER PRIMARY KEY, lead_id TEXT, texto TEXT, lido_pelo_modelo INTEGER DEFAULT 0,
+    criado TEXT DEFAULT (datetime('now')));
 `);
 
 // 2. FERRAMENTAS. classificar_lead é reversível: roda na hora.
@@ -96,7 +98,10 @@ async function chamarModelo(messages: Anthropic.MessageParam[]): Promise<Anthrop
 async function conversar(lead_id: string, textoDoLead: string): Promise<string> {
   const historico = db.prepare("SELECT papel, conteudo FROM mensagens WHERE lead_id = ? ORDER BY id").all(lead_id)
     .map((m) => ({ role: m.papel, content: JSON.parse(m.conteudo as string) }) as Anthropic.MessageParam);
-  const novas: Anthropic.MessageParam[] = [{ role: "user", content: textoDoLead }];
+  // Decisões tomadas no /admin desde a última mensagem: o agente fica sabendo antes de responder.
+  const avisos = db.prepare("SELECT id, texto FROM avisos WHERE lead_id = ? AND lido_pelo_modelo = 0 ORDER BY id").all(lead_id);
+  const prefixo = avisos.map((a) => `[Decisão da equipe Sistemio, registrada pelo sistema: ${a.texto}]\n`).join("");
+  const novas: Anthropic.MessageParam[] = [{ role: "user", content: prefixo + textoDoLead }];
   const pendentes: [string, string][] = [];
   let classificacao: Record<string, unknown> | null = null;
   let resposta = "";
@@ -130,16 +135,30 @@ async function conversar(lead_id: string, textoDoLead: string): Promise<string> 
   if (classificacao) db.prepare("UPDATE leads SET classificacao = ?, motivo = ? WHERE id = ?")
     .run(String(classificacao["classificacao"]), String(classificacao["motivo"]), lead_id);
   db.prepare("UPDATE leads SET turnos = turnos + 1 WHERE id = ?").run(lead_id);
+  for (const a of avisos) db.prepare("UPDATE avisos SET lido_pelo_modelo = 1 WHERE id = ?").run(a.id);
   db.exec("COMMIT");
   return resposta || "Um humano da Sistemio vai continuar esta conversa.";
 }
 
 // 4. EXECUÇÃO: só acontece aqui, depois do clique de uma pessoa. Grava numa linha; nunca manda e-mail nem marca agenda.
+// A decisão também vira um aviso no chat da pessoa (o navegador dela busca avisos a cada 5 s).
+function avisoDaDecisao(tipo: string, dados: Record<string, unknown>, aprovar: boolean): string {
+  if (tipo === "agendar_reuniao") return aprovar
+    ? `✅ Aprovado pela equipe: a conversa de 30 minutos com o Gabriel${dados.quando ? ` (${dados.quando})` : ""}. O Gabriel confirma por e-mail.`
+    : "A equipe revisou o pedido de conversa e não aprovou este horário. Me diga outro dia e horário.";
+  return aprovar
+    ? "✅ Aprovado pela equipe: a proposta vai para o seu e-mail."
+    : "A equipe revisou o pedido de proposta e não aprovou. Condições comerciais o Gabriel trata na reunião.";
+}
+
 function decidir(id: number, aprovar: boolean) {
   const r = db.prepare("UPDATE acoes_pendentes SET status = ?, decidido = datetime('now') WHERE id = ? AND status = 'pendente'")
     .run(aprovar ? "aprovada" : "recusada", id);
-  if (!aprovar || r.changes !== 1) return; // já decidida: não executa duas vezes
+  if (r.changes !== 1) return; // já decidida: não executa nem avisa duas vezes
   const a = db.prepare("SELECT a.*, l.nome, l.email FROM acoes_pendentes a JOIN leads l ON l.id = a.lead_id WHERE a.id = ?").get(id)!;
+  db.prepare("INSERT INTO avisos (lead_id, texto) VALUES (?, ?)")
+    .run(a.lead_id, avisoDaDecisao(String(a.tipo), JSON.parse(a.dados as string), aprovar));
+  if (!aprovar) return;
   mkdirSync(join(DADOS, "saida"), { recursive: true });
   appendFileSync(join(DADOS, "saida", "executadas.jsonl"), JSON.stringify({
     acao: a.id, tipo: a.tipo, para: a.email, nome: a.nome, dados: JSON.parse(a.dados as string), executada_em: new Date().toISOString(),
@@ -253,6 +272,11 @@ createServer(async (req, res) => {
   try {
     if (rota === "GET /") return enviar(res, 200, readFileSync(join(PASTA, "index.html")), "text/html");
     if (rota === "GET /admin") return tokenOk(url.searchParams.get("token")) ? enviar(res, 200, paginaAdmin(), "text/html") : enviar(res, 401, "Sem acesso.", "text/plain");
+    if (rota === "GET /avisos") { // o id da conversa (UUID) é a senha: só quem conversa vê os próprios avisos
+      const depois = Number(url.searchParams.get("depois") ?? 0) || 0;
+      return enviar(res, 200, db.prepare("SELECT id, texto FROM avisos WHERE lead_id = ? AND id > ? ORDER BY id")
+        .all(texto(url.searchParams.get("id"), 40), depois));
+    }
     if (rota === "GET /resumo") return leituraOk(url.searchParams.get("token")) ? enviar(res, 200, resumo()) : enviar(res, 401, { erro: "Sem acesso." });
     if (req.method !== "POST") return enviar(res, 404, { erro: "Não encontrado." });
     if (limiteIp(req)) return enviar(res, 429, { erro: "Muitas mensagens. Espere um minuto." });

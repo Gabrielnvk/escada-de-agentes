@@ -36,6 +36,7 @@
   .agente { align-self: flex-start; background: var(--card2); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
   .agente::before { content: "agente"; display: block; font: 500 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
   .aviso { border-color: var(--error); color: var(--error); }
+  .decisao { align-self: stretch; max-width: none !important; background: transparent; border: 1px solid var(--accent-light); color: var(--ink); text-align: center; }
   #chat { flex-direction: row; gap: 10px; margin-top: 16px; position: sticky; bottom: 0; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: var(--bg); }
   #chat input { flex: 1; }
   #chat button { padding: 0 18px; }
@@ -73,7 +74,15 @@
 </main>
 
 <script>
-  let leadId = null;
+  let leadId = null, ultimoAviso = 0;
+  // Quando alguém da Sistemio aprova ou recusa no /admin, o aviso aparece aqui.
+  setInterval(async () => {
+    if (!leadId) return;
+    try {
+      const r = await fetch(`/avisos?id=${encodeURIComponent(leadId)}&depois=${ultimoAviso}`);
+      for (const a of await r.json()) { ultimoAviso = a.id; mostrar(a.texto, "decisao"); }
+    } catch {}
+  }, 5000);
   const $ = (s) => document.querySelector(s);
   const mostrar = (texto, quem) => { const p = document.createElement("p"); p.className = quem; p.textContent = texto; $("#mensagens").append(p); p.scrollIntoView({ block: "end", behavior: "smooth" }); return p; };
 
