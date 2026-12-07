@@ -38,7 +38,7 @@ const LEADS_POR_DIA = Number(process.env.LEADS_POR_DIA ?? 300);
 // Todo mundo na mesma rede Wi-Fi sai pelo mesmo IP: o limite por IP tem que ser folgado.
 const REQ_POR_MINUTO_POR_IP = Number(process.env.REQ_POR_MINUTO_POR_IP ?? 120);
 
-// 1. ESTADO: banco próprio. Quatro tabelas, nada mais.
+// 1. ESTADO: banco próprio. Quatro tabelas de trabalho e uma de observabilidade (eventos).
 const db = new DatabaseSync(join(DADOS, "estado.db"));
 db.exec(`
   CREATE TABLE IF NOT EXISTS leads (id TEXT PRIMARY KEY, nome TEXT, empresa TEXT, email TEXT,
@@ -49,7 +49,24 @@ db.exec(`
     status TEXT DEFAULT 'pendente', criado TEXT DEFAULT (datetime('now')), decidido TEXT);
   CREATE TABLE IF NOT EXISTS avisos (id INTEGER PRIMARY KEY, lead_id TEXT, texto TEXT, lido_pelo_modelo INTEGER DEFAULT 0,
     criado TEXT DEFAULT (datetime('now')));
+  CREATE TABLE IF NOT EXISTS eventos (id INTEGER PRIMARY KEY, criado TEXT DEFAULT (datetime('now')), lead_id TEXT,
+    tipo TEXT, detalhe TEXT, ms INTEGER, tokens_in INTEGER, tokens_out INTEGER, custo REAL);
 `);
+
+// OBSERVABILIDADE: cada rodada deixa rastro. Nunca grava o texto das mensagens, só o que aconteceu, quanto
+// demorou e quanto custou. É o que o /admin mostra em "Observabilidade".
+type Evento = { lead_id?: string; tipo: string; detalhe?: string; ms?: number; tokens_in?: number; tokens_out?: number; custo?: number };
+function registrar(e: Evento) {
+  try {
+    db.prepare("INSERT INTO eventos (lead_id, tipo, detalhe, ms, tokens_in, tokens_out, custo) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(e.lead_id ?? null, e.tipo, (e.detalhe ?? "").slice(0, 200), e.ms ?? null, e.tokens_in ?? null, e.tokens_out ?? null, e.custo ?? null);
+  } catch (err) { console.error("registrar", err); } // observar nunca derruba o atendimento
+}
+// Haiku 5.5, US$ por milhão de tokens: entrada 0,10 · saída 0,50 · ler cache 0,01 · gravar cache 0,125.
+function custoUsd(u: Anthropic.Usage): number {
+  return ((u.input_tokens ?? 0) * 0.10 + (u.output_tokens ?? 0) * 0.50 +
+    (u.cache_read_input_tokens ?? 0) * 0.01 + (u.cache_creation_input_tokens ?? 0) * 0.125) / 1e6;
+}
 try { db.exec("ALTER TABLE acoes_pendentes ADD COLUMN resultado TEXT"); } catch { /* já existe */ }
 
 // 2. FERRAMENTAS. classificar_lead e horarios_livres são reversíveis (só gravam ou só leem): rodam na hora.
@@ -103,7 +120,21 @@ const agoraEmBrasilia = () => new Intl.DateTimeFormat("pt-BR", { timeZone: "Amer
 
 // 3. O MODELO: chamada simples da Messages API com ferramentas.
 const client = FALSO ? null : new Anthropic();
-async function chamarModelo(messages: Anthropic.MessageParam[]): Promise<Anthropic.Message> {
+async function chamarModelo(lead_id: string, messages: Anthropic.MessageParam[]): Promise<Anthropic.Message> {
+  const t0 = Date.now();
+  try {
+    const msg = await pedirAoModelo(messages);
+    const u = msg.usage, entrada = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+    const pediu = msg.content.flatMap((b) => (b.type === "tool_use" ? [b.name] : []));
+    registrar({ lead_id, tipo: "modelo", ms: Date.now() - t0, tokens_in: entrada, tokens_out: u.output_tokens, custo: custoUsd(u),
+      detalhe: `${msg.stop_reason}${pediu.length ? ` → ${pediu.join(", ")}` : ""}${u.cache_read_input_tokens ? ` · cache ${u.cache_read_input_tokens}` : ""}` });
+    return msg;
+  } catch (e) {
+    registrar({ lead_id, tipo: "erro", ms: Date.now() - t0, detalhe: `modelo: ${e instanceof Anthropic.APIError ? `${e.status} ${e.name}` : (e as Error).name}` });
+    throw e;
+  }
+}
+async function pedirAoModelo(messages: Anthropic.MessageParam[]): Promise<Anthropic.Message> {
   if (!client) return modeloFalso(messages);
   // O system e as ferramentas nunca mudam no meio de uma conversa: o raciocínio guardado das voltas anteriores
   // só vale se tudo o que veio antes dele chegar igual. Rede de segurança: se não bater (ex.: mudei as
@@ -129,7 +160,7 @@ async function conversar(lead_id: string, textoDoLead: string): Promise<string> 
   let resposta = "";
 
   for (let volta = 0; volta < 3; volta++) {
-    const msg = await chamarModelo([...historico, ...novas]);
+    const msg = await chamarModelo(lead_id, [...historico, ...novas]);
     if (msg.stop_reason === "refusal") { resposta = "Não consigo ajudar com isso. Qual automação você quer tirar do papel?"; break; }
     novas.push({ role: "assistant", content: msg.content }); // guarda tudo, sem editar (o histórico só cresce)
     resposta = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
@@ -138,17 +169,24 @@ async function conversar(lead_id: string, textoDoLead: string): Promise<string> 
 
     const resultados: Anthropic.ToolResultBlockParam[] = chamadas.map((c) => {
       let texto = "Ferramenta desconhecida.";
-      if (c.name === "classificar_lead") { classificacao = c.input as Record<string, unknown>; texto = "Classificação registrada."; }
+      if (c.name === "classificar_lead") { classificacao = c.input as Record<string, unknown>; texto = "Classificação registrada.";
+        registrar({ lead_id, tipo: "ferramenta", detalhe: `classificar_lead: ${String(classificacao["classificacao"] ?? "?")}` }); }
       if (c.name === "horarios_livres") texto = ""; // preenchido abaixo (é assíncrono)
       if (IRREVERSIVEIS.has(c.name)) {
         // A TRAVA: nada é executado aqui. O código só registra o pedido; quem executa é o /admin.
         pendentes.push([c.name, JSON.stringify(c.input)]);
+        registrar({ lead_id, tipo: "trava", detalhe: `${c.name} → pendente (nada executado)` });
         texto = "Pedido registrado como PENDENTE. Nada foi feito ainda: um humano da Sistemio vai confirmar.";
       }
       return { type: "tool_result", tool_use_id: c.id, content: texto };
     });
-    for (const [i, c] of chamadas.entries()) if (c.name === "horarios_livres")
-      resultados[i]!.content = await textoHorariosLivres(String((c.input as Record<string, unknown>).dia ?? ""));
+    for (const [i, c] of chamadas.entries()) if (c.name === "horarios_livres") {
+      const t0 = Date.now(), dia = String((c.input as Record<string, unknown>).dia ?? "");
+      const txt = await textoHorariosLivres(dia);
+      resultados[i]!.content = txt;
+      const n = (txt.match(/\d{2}:\d{2}/g) ?? []).length; // conta horários, não grava a agenda
+      registrar({ lead_id, tipo: "ferramenta", ms: Date.now() - t0, detalhe: `horarios_livres${dia ? ` ${dia}` : ""}: ${n ? `${n} vagos` : txt.startsWith("Agenda indisponível") ? "agenda indisponível" : "nenhum vago"}` });
+    }
     novas.push({ role: "user", content: resultados });
   }
 
@@ -183,6 +221,7 @@ async function decidir(id: number, aprovar: boolean) {
     .run(aprovar ? "aprovada" : "recusada", id);
   if (r.changes !== 1) return; // já decidida: não executa nem avisa duas vezes
   const a = db.prepare("SELECT a.*, l.nome, l.email FROM acoes_pendentes a JOIN leads l ON l.id = a.lead_id WHERE a.id = ?").get(id)!;
+  registrar({ lead_id: String(a.lead_id), tipo: "decisao", detalhe: `#${id} ${a.tipo} ${aprovar ? "aprovada" : "recusada"} por humano` });
   const dados = JSON.parse(a.dados as string) as Record<string, unknown>;
   // Só aqui, depois do clique, algo sai para o mundo: o evento no calendário com convite para o lead.
   let evento: { quando: string; link?: string } | undefined, erro: string | undefined;
@@ -194,6 +233,8 @@ async function decidir(id: number, aprovar: boolean) {
   db.prepare("INSERT INTO avisos (lead_id, texto) VALUES (?, ?)").run(a.lead_id, ocupado
     ? "Esse horário acabou de ser ocupado na agenda do Gabriel. Me diga outro e eu peço de novo."
     : avisoDaDecisao(String(a.tipo), dados, aprovar, evento));
+  if (evento) registrar({ lead_id: String(a.lead_id), tipo: "calendario", detalhe: `#${id} evento criado com convite` });
+  if (erro) registrar({ lead_id: String(a.lead_id), tipo: ocupado ? "calendario" : "erro", detalhe: ocupado ? `#${id} horário ocupado, pedido devolvido` : `calendário: ${erro.slice(0, 120)}` });
   if (evento || erro) db.prepare("UPDATE acoes_pendentes SET resultado = ? WHERE id = ?")
     .run(evento ? `no calendário: ${evento.quando}` : `calendário falhou: ${erro}`, id);
   if (!aprovar) return;
@@ -279,6 +320,7 @@ async function textoHorariosLivres(dia: string): Promise<string> {
     return `Horários livres (30 min, horário de Brasília):\n${linhas.join("\n")}`;
   } catch (e) {
     console.error("horarios_livres", (e as Error).message);
+    registrar({ tipo: "erro", detalhe: `horarios_livres: ${(e as Error).message.slice(0, 120)}` });
     return "Agenda indisponível agora. Pergunte o dia e horário de preferência; um humano confirma.";
   }
 }
@@ -356,6 +398,38 @@ function resumo() {
 // Tela projetada na apresentação: só o primeiro nome aparece (a sessão é gravada).
 const primeiroNome = (n: unknown) => String(n ?? "").trim().split(/\s+/)[0] ?? "";
 const ROTULO: Record<string, string> = { agendar_reuniao: "Reunião", enviar_proposta: "Proposta" };
+
+// Painel de observabilidade: últimas 24 h. Números e tipos de evento, nunca o texto das conversas.
+function painelObservabilidade(): string {
+  const ev = db.prepare("SELECT * FROM eventos WHERE criado >= datetime('now', '-1 day')").all();
+  const modelo = ev.filter((e) => e.tipo === "modelo");
+  const ms = modelo.map((e) => Number(e.ms)).sort((a, b) => a - b);
+  const pct = (p: number) => (ms.length ? ms[Math.min(ms.length - 1, Math.floor(p * ms.length))]! : 0);
+  const seg = (v: number) => `${(v / 1000).toFixed(1).replace(".", ",")} s`;
+  const custo = modelo.reduce((t, e) => t + Number(e.custo ?? 0), 0);
+  const conversas = new Set(modelo.map((e) => e.lead_id)).size;
+  const tokIn = modelo.reduce((t, e) => t + Number(e.tokens_in ?? 0), 0), tokOut = modelo.reduce((t, e) => t + Number(e.tokens_out ?? 0), 0);
+  const conta = (tipo: string) => ev.filter((e) => e.tipo === tipo).length;
+  const errosHora = ev.filter((e) => e.tipo === "erro" && Date.parse(`${e.criado}Z`) > Date.now() - 3600e3).length;
+  const usd = (v: number) => `US$ ${v < 0.01 ? v.toFixed(4) : v.toFixed(2)}`.replace(".", ",");
+  const ferramentas = new Map<string, number>();
+  for (const e of modelo) for (const f of String(e.detalhe ?? "").split("→")[1]?.split("·")[0]?.split(",") ?? [])
+    if (f.trim()) ferramentas.set(f.trim(), (ferramentas.get(f.trim()) ?? 0) + 1);
+  const cartoes: [string, string, string, boolean?][] = [
+    ["Conversas", String(conversas), `${modelo.length} chamadas ao modelo`],
+    ["Custo", usd(custo), conversas ? `${usd(custo / conversas)} por conversa` : "nenhuma conversa"],
+    ["Tempo de resposta", ms.length ? seg(pct(0.5)) : "—", ms.length ? `p95 ${seg(pct(0.95))} · por chamada` : "sem chamadas"],
+    ["Tokens", `${(tokIn / 1000).toFixed(1).replace(".", ",")} mil`, `entrada · ${(tokOut / 1000).toFixed(1).replace(".", ",")} mil de saída`],
+    ["Travados", String(conta("trava")), `${conta("decisao")} decididos por humano`],
+    ["Erros", String(conta("erro")), `${errosHora} na última hora · ${conta("limite")} limites atingidos`, conta("erro") > 0],
+  ];
+  const feed = db.prepare("SELECT e.*, l.nome FROM eventos e LEFT JOIN leads l ON l.id = e.lead_id ORDER BY e.id DESC LIMIT 20").all();
+  const hora = (c: unknown) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(`${c}Z`));
+  return `<h2>Observabilidade <span class="sub">· últimas 24 h</span></h2>
+<div class="metricas">${cartoes.map(([k, v, sub, alerta]) => `<div class="card${alerta ? " alerta" : ""}"><div class="k">${esc(k)}</div><div class="num">${esc(v)}</div><div class="sub">${esc(sub)}</div></div>`).join("")}</div>
+${ferramentas.size ? `<p class="sub" style="margin-top:14px">Ferramentas pedidas: ${[...ferramentas].sort((a, b) => b[1] - a[1]).map(([f, n]) => `<span class="tag">${esc(f)} ${n}</span>`).join(" ")}</p>` : ""}
+${feed.length ? `<table class="feed"><tr><th>Hora</th><th>Pessoa</th><th>Evento</th><th>Detalhe</th><th>Tempo</th><th>Custo</th></tr>${feed.map((e) => `<tr><td class="mono">${esc(hora(e.criado))}</td><td>${esc(primeiroNome(e.nome) || "—")}</td><td><span class="tag ev-${esc(e.tipo)}">${esc(e.tipo)}</span></td><td>${esc(e.detalhe)}</td><td class="mono">${e.ms != null ? esc(seg(Number(e.ms))) : ""}</td><td class="mono">${e.custo != null ? esc(usd(Number(e.custo))) : ""}</td></tr>`).join("")}</table>` : `<p class="vazio">Nenhum evento ainda.</p>`}`;
+}
 function paginaAdmin(): string {
   const pend = db.prepare("SELECT a.*, l.nome, l.empresa FROM acoes_pendentes a JOIN leads l ON l.id = a.lead_id WHERE status = 'pendente' ORDER BY a.id").all();
   const feitas = db.prepare("SELECT a.*, l.nome FROM acoes_pendentes a JOIN leads l ON l.id = a.lead_id WHERE status != 'pendente' ORDER BY a.decidido DESC LIMIT 8").all();
@@ -396,6 +470,12 @@ th{font:500 12px/1 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform
 .quente{color:#fff;background:var(--accent);border-color:var(--accent)}
 .morno{color:var(--accent-light);border-color:var(--accent-light)}
 .aprovada{color:var(--accent-light)}.recusada{color:var(--error)}
+.metricas{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.num{font:700 34px/1 'Inter Tight',system-ui,sans-serif;letter-spacing:-.02em}
+.alerta{border-color:var(--error)}.alerta .num{color:var(--error)}
+.feed{margin-top:18px;font-size:15px}.mono{font:500 13px/1.4 'JetBrains Mono',monospace;color:var(--muted);white-space:nowrap}
+.ev-modelo{color:var(--accent-light);border-color:var(--accent-light)}.ev-trava,.ev-decisao{color:#fff;background:var(--accent);border-color:var(--accent)}
+.ev-erro,.ev-limite{color:var(--error);border-color:var(--error)}
 </style>
 <div class="top"><div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-16 50 50)"><ellipse cx="50" cy="50" rx="40" ry="19" fill="none" stroke="#F4F2EC" stroke-opacity=".3" stroke-width="2.6"/><circle cx="82.77" cy="60.90" r="6" fill="#5B7FFF"/></g><circle cx="50" cy="50" r="10" fill="#1F4FE0"/></svg>Sistemio</div>
 <div class="k">Admin · atualiza a cada 10 s · ${leads.length} conversas</div></div>
@@ -404,6 +484,7 @@ th{font:500 12px/1 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform
 ${pend.length ? `<div class="grid">${pend.map((a) => `<div class="card pend"><div class="k">#${esc(a.id)} · ${esc(ROTULO[String(a.tipo)] ?? a.tipo)} · pendente</div>
 <div class="quem">${esc(primeiroNome(a.nome))}${a.empresa ? ` <span class="sub">· ${esc(a.empresa)}</span>` : ""}</div><div class="sub">${dados(a.dados)}</div><div class="acoes">${botoes(a.id)}</div></div>`).join("")}</div>` : ""}
 ${feitas.length ? `<h2>Decididos</h2><table><tr><th>#</th><th>Pessoa</th><th>Pedido</th><th>Decisão</th></tr>${feitas.map((a) => `<tr><td>${esc(a.id)}</td><td>${esc(primeiroNome(a.nome))}</td><td>${esc(ROTULO[String(a.tipo)] ?? a.tipo)}</td><td class="${esc(a.status)}">${esc(a.status)}${a.resultado ? `<div class="sub">${esc(a.resultado)}</div>` : ""}</td></tr>`).join("")}</table>` : ""}
+${painelObservabilidade()}
 <h2>Conversas</h2>${leads.length ? `<table><tr><th>Pessoa</th><th>Empresa</th><th>Classificação</th><th>Mensagens</th></tr>
 ${leads.map((l) => `<tr><td>${esc(primeiroNome(l.nome))}</td><td>${esc(l.empresa)}</td><td><span class="tag ${esc(l.classificacao ?? "")}">${esc(String(l.classificacao ?? "…").replace("_", " "))}</span><div class="sub" style="margin-top:6px">${esc(l.motivo)}</div></td><td>${esc(l.turnos)}</td></tr>`).join("")}</table>` : `<p class="vazio">Ninguém conversou ainda.</p>`}
 </html>`;
@@ -422,7 +503,7 @@ createServer(async (req, res) => {
     }
     if (rota === "GET /resumo") return leituraOk(url.searchParams.get("token")) ? enviar(res, 200, resumo()) : enviar(res, 401, { erro: "Sem acesso." });
     if (req.method !== "POST") return enviar(res, 404, { erro: "Não encontrado." });
-    if (limiteIp(req)) return enviar(res, 429, { erro: "Muitas mensagens. Espere um minuto." });
+    if (limiteIp(req)) { registrar({ tipo: "limite", detalhe: "IP: mensagens por minuto" }); return enviar(res, 429, { erro: "Muitas mensagens. Espere um minuto." }); }
     const corpo = await lerCorpo(req);
 
     if (rota === "POST /admin/decidir") {
@@ -436,9 +517,10 @@ createServer(async (req, res) => {
       const [nome, empresa, email, mensagem] = [texto(corpo.nome, 80), texto(corpo.empresa, 80), texto(corpo.email, 120), texto(corpo.mensagem, MAX_CARACTERES)];
       if (!nome || !email.includes("@") || !mensagem) return enviar(res, 400, { erro: "Preencha nome, e-mail e mensagem." });
       const hoje = db.prepare("SELECT count(*) AS n FROM leads WHERE date(criado) = date('now')").get()!;
-      if (Number(hoje.n) >= LEADS_POR_DIA) return enviar(res, 429, { erro: "Limite de leads do dia atingido." });
+      if (Number(hoje.n) >= LEADS_POR_DIA) { registrar({ tipo: "limite", detalhe: "leads por dia" }); return enviar(res, 429, { erro: "Limite de leads do dia atingido." }); }
       const id = randomUUID(); // id difícil de adivinhar: serve de "senha" da conversa
       db.prepare("INSERT INTO leads (id, nome, empresa, email) VALUES (?, ?, ?, ?)").run(id, nome, empresa, email);
+      registrar({ lead_id: id, tipo: "lead", detalhe: "nova conversa pelo formulário" });
       ocupados.add(id);
       try {
         const resposta = await conversar(id, `Novo lead do formulário.\nNome: ${nome}\nEmpresa: ${empresa}\nMensagem: ${mensagem}`);
@@ -450,14 +532,15 @@ createServer(async (req, res) => {
       const id = texto(corpo.id, 40), mensagem = texto(corpo.mensagem, MAX_CARACTERES);
       const lead = db.prepare("SELECT turnos FROM leads WHERE id = ?").get(id);
       if (!lead || !mensagem) return enviar(res, 400, { erro: "Conversa não encontrada." });
-      if (Number(lead.turnos) >= MAX_TURNOS) return enviar(res, 429, { erro: "Fim da conversa de demonstração. Um humano continua daqui." });
-      if (ocupados.has(id)) return enviar(res, 429, { erro: "Espere a resposta anterior." });
+      if (Number(lead.turnos) >= MAX_TURNOS) { registrar({ lead_id: id, tipo: "limite", detalhe: `teto de ${MAX_TURNOS} voltas` }); return enviar(res, 429, { erro: "Fim da conversa de demonstração. Um humano continua daqui." }); }
+      if (ocupados.has(id)) { registrar({ lead_id: id, tipo: "limite", detalhe: "mensagem antes da resposta anterior" }); return enviar(res, 429, { erro: "Espere a resposta anterior." }); }
       ocupados.add(id);
       try { return enviar(res, 200, { resposta: await conversar(id, mensagem) }); } finally { ocupados.delete(id); }
     }
     return enviar(res, 404, { erro: "Não encontrado." });
   } catch (e) {
     console.error(rota, e);
+    if (!(e instanceof Anthropic.APIError)) registrar({ tipo: "erro", detalhe: `${rota}: ${(e as Error).name}` }); // erro do modelo já foi registrado
     if (res.headersSent) return;
     if (e instanceof Anthropic.RateLimitError) return enviar(res, 503, { erro: "Muita gente ao mesmo tempo. Tente de novo em alguns segundos." });
     if (e instanceof Anthropic.APIError) return enviar(res, 502, { erro: "O assistente não respondeu. Tente de novo." });
@@ -467,11 +550,12 @@ createServer(async (req, res) => {
 
 // MODELO_FALSO=1: respostas prontas para ensaiar o fluxo sem chave. "horário" lista horários livres; "reunião"/"proposta"/"desconto" disparam a ação pendente.
 function modeloFalso(messages: Anthropic.MessageParam[]): Anthropic.Message {
-  const ultima = messages.at(-1)!.content, dizer = typeof ultima === "string" ? ultima.toLowerCase() : "";
+  const ultima = messages.at(-1)!.content, dizer = typeof ultima === "string" ? ultima.replace(/^\[Agora:[^\]]*\]\n/, "").toLowerCase() : "";
   const tipo = /hor[aá]rio/.test(dizer) ? "horarios_livres" : /reuni/.test(dizer) ? "agendar_reuniao" : /proposta|desconto/.test(dizer) ? "enviar_proposta" : null;
   const resultado = Array.isArray(ultima) ? ultima.map((b) => ("content" in b ? String(b.content) : "")).join(" ") : "";
   const content = tipo
     ? [{ type: "tool_use", id: randomUUID(), name: tipo, input: { dia: dizer.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "", quando: "a combinar", inicio: "2099-01-05T10:00", assunto: dizer, resumo: dizer } }]
     : [{ type: "text", text: typeof ultima === "string" ? "(modelo falso) Qual automação você quer tirar do papel?" : `(modelo falso) ${resultado}` }];
-  return { content, stop_reason: tipo ? "tool_use" : "end_turn" } as unknown as Anthropic.Message;
+  const usage = { input_tokens: 1800 + 120 * messages.length, output_tokens: 60 + Math.floor(Math.random() * 120) };
+  return { content, stop_reason: tipo ? "tool_use" : "end_turn", usage } as unknown as Anthropic.Message;
 }

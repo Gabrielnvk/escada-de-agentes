@@ -108,6 +108,23 @@ Alguém **vai** tentar quebrar. O que está no código:
   proteção de verdade é a trava: mesmo que o modelo "aceite" dar 50% de desconto, nada sai sem
   um clique humano.
 
+## Observabilidade
+
+Na órbita distante ninguém vê cada rodada. Então o sistema precisa deixar rastro. Cada evento vira
+uma linha na tabela `eventos` (função `registrar` no `server.ts`):
+
+- **modelo**: cada chamada, com tempo, tokens de entrada e saída, custo estimado em dólar
+  (preço do Haiku 5.5), motivo de parada e ferramentas pedidas;
+- **ferramenta**: o que rodou na hora (classificação, quantos horários vagos);
+- **trava**: pedido irreversível que virou pendente;
+- **decisao** e **calendario**: o clique humano e o que aconteceu depois;
+- **erro** e **limite**: falha da API ou do calendário, e quem bateu num teto.
+
+O texto das mensagens **nunca** vai para `eventos`, só o que aconteceu. O `/admin` mostra o resumo
+das últimas 24 h (conversas, custo, tempo de resposta p50/p95, tokens, travados, erros) e os
+últimos 20 eventos, só com o primeiro nome. Para ir além: mande as mesmas linhas para um
+Langfuse, Datadog ou Grafana, e crie um alerta para erro ou custo acima do normal.
+
 ## Publicar no Railway (o jeito mais rápido)
 
 1. New Project → Deploy from GitHub repo → este repositório. Em Settings, **Root Directory**
@@ -195,6 +212,7 @@ dia, o SQLite basta.
    regras." Leia alguns em voz alta. Quando ele recusa, foi o prompt. Quando ele cede, vira uma
    linha pendente no `/admin`: a parede segurou. (3 min)
 5. Aprove uma e recuse outra no palco. Mostre `saida/executadas.jsonl`: só a aprovada está lá. (1 min)
+   Role até **Observabilidade**: quantas conversas, quanto custou a sala inteira, quantos pedidos a trava segurou.
 6. Abra o `server.ts` nos blocos numerados, um por pergunta. Pare no comentário `A TRAVA`. (1 min)
 
 Antes do evento: rode `MODELO_FALSO=1` para ensaiar, depois faça uma conversa real com a chave.
