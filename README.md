@@ -43,7 +43,8 @@ de distâncias cada vez maiores.
 |---|---|---|---|---|
 | [`0-chao`](0-chao/) | [Perguntar ao chat](0-chao/): "quantas pessoas se cadastraram hoje?" | Você | Você | Sem conexão, ele chuta |
 | [`1-skills`](1-skills/) | [Boas-vindas](1-skills/boas-vindas/): um rascunho de e-mail por pessoa, revisado e sem cara de spam | Você | Você, antes de enviar | Baixo |
-| [`2-scheduled-agents`](2-scheduled-agents/) | [Newsletter semanal](2-scheduled-agents/newsletter-semanal/): toda segunda, a edição pronta como rascunho, só para quem aceitou | Toda segunda, 7h | Você, antes de enviar | Médio: até você enviar, nada saiu |
+| [`1-skills`](1-skills/) | [Newsletter](1-skills/newsletter/): o formato da edição de IA da semana (notícias com fonte, template da marca, checagem anti-spam) num rascunho | Você | Você, antes de enviar | Baixo |
+| [`2-scheduled-agents`](2-scheduled-agents/) | [Newsletter semanal](2-scheduled-agents/newsletter-semanal/): toda segunda, a mesma skill de newsletter disparada pelo relógio, só para quem aceitou | Toda segunda, 7h | Você, antes de enviar | Médio: até você enviar, nada saiu |
 | [`3-autonomous-agents`](3-autonomous-agents/) | [Atendimento](3-autonomous-agents/atendimento/): um site onde quem saiu do workshop conversa com um agente | A pessoa envia o formulário | Ninguém vê cada conversa. **Trava em código:** reunião e proposta só saem com aprovação no `/admin` | Alto: reunião marcada e proposta enviada não voltam |
 | [`4-agent-system`](4-agent-system/) | [O revisor](4-agent-system/revisor/): lê as conversas e propõe mudança nas regras do atendimento | Toda segunda | Você aprova cada mudança | Um erro afeta todas as conversas seguintes |
 

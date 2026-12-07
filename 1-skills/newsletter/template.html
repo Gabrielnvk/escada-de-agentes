@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{ASSUNTO}}</title>
+<!--
+  Template da newsletter Sistemio · IA na semana.
+  Preencha cada campo entre chaves duplas. Repita o bloco ITEM para cada notícia (2 ou 3).
+  Cores: só as da marca. Fontes: a web font carrega no Apple Mail; o Gmail usa a reserva (Arial).
+  Não use imagem com texto. Mantenha o arquivo final abaixo de 100 KB.
+-->
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  a { color:#1F4FE0; }
+  @media (max-width:520px) {
+    .px { padding-left:20px !important; padding-right:20px !important; }
+    .h1 { font-size:26px !important; line-height:32px !important; }
+    .stack { display:block !important; width:100% !important; text-align:left !important; padding-top:6px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .bg { background:#08080D !important; }
+    .band { background:#16161F !important; }
+    .ink { color:#F4F2EC !important; }
+    .accent, .link { color:#5B7FFF !important; }
+    .rule { border-color:#5B7FFF !important; }
+  }
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background:#F4F2EC;">
+<!-- Pré-cabeçalho: aparece na caixa de entrada depois do assunto, escondido no corpo.
+     O enchimento (&zwnj;&nbsp;) impede o Gmail de puxar o resto do corpo para a prévia. -->
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{{PREHEADER}}&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;&#8199;&zwnj;&nbsp;</div>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#F4F2EC;">
+<tr><td align="center" style="padding:24px 0;">
+
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
+
+  <!-- NOTA-INTERNA:INICIO · só para quem revisa. apague o bloco inteiro antes de enviar. -->
+  <tr><td class="px" style="padding:0 40px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td class="rule" style="border:2px dashed #1F4FE0;padding:14px 18px;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:22px;color:#08080D;">
+        <span class="ink" style="color:#08080D;"><strong>Nota para você, apague este bloco antes de enviar.</strong><br>{{NOTA_INTERNA}}</span>
+      </td>
+    </tr></table>
+  </td></tr>
+  <!-- NOTA-INTERNA:FIM -->
+
+  <!-- Topo: faixa escura com a marca e o período -->
+  <tr><td class="px band" style="background:#08080D;padding:24px 40px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td class="stack" style="font-family:'Inter Tight',Inter,Arial,sans-serif;font-size:20px;line-height:24px;font-weight:600;color:#F4F2EC;">
+        <span style="color:#5B7FFF;">&#9679;</span> sistemio
+      </td>
+      <td class="stack" align="right" style="font-family:'JetBrains Mono',Consolas,'Courier New',monospace;font-size:12px;line-height:18px;color:#F4F2EC;">
+        IA na semana · {{PERIODO}}
+      </td>
+    </tr></table>
+  </td></tr>
+
+  <!-- Título e abertura -->
+  <tr><td class="px" style="padding:36px 40px 4px;">
+    <h1 class="h1 ink" style="margin:0 0 14px;font-family:'Inter Tight',Inter,Arial,sans-serif;font-size:30px;line-height:36px;font-weight:600;color:#08080D;">{{TITULO}}</h1>
+    <p class="ink" style="margin:0;font-family:Inter,Arial,sans-serif;font-size:16px;line-height:26px;color:#08080D;">{{ABERTURA}}</p>
+  </td></tr>
+
+  <!-- ITEM:INICIO (repita este bloco para cada notícia) -->
+  <tr><td class="px" style="padding:28px 40px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td class="rule" style="border-top:1px solid #1F4FE0;padding-top:20px;">
+        <p class="accent" style="margin:0 0 8px;font-family:'JetBrains Mono',Consolas,'Courier New',monospace;font-size:12px;line-height:18px;color:#1F4FE0;">{{ITEM_N}} · {{ITEM_TEMA}} · {{ITEM_FONTE_DATA}}</p>
+        <h2 class="ink" style="margin:0 0 10px;font-family:'Inter Tight',Inter,Arial,sans-serif;font-size:21px;line-height:27px;font-weight:600;color:#08080D;">{{ITEM_TITULO}}</h2>
+        <p class="ink" style="margin:0 0 10px;font-family:Inter,Arial,sans-serif;font-size:16px;line-height:25px;color:#08080D;">{{ITEM_FATO}}</p>
+        <p class="ink" style="margin:0 0 10px;font-family:Inter,Arial,sans-serif;font-size:16px;line-height:25px;color:#08080D;"><strong>Por que importa:</strong> {{ITEM_IMPORTA}}</p>
+        <p style="margin:0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:20px;">
+          <a class="link" href="{{ITEM_FONTE_URL}}" style="color:#1F4FE0;text-decoration:underline;">Fonte: {{ITEM_FONTE_NOME}}</a>
+        </p>
+      </td>
+    </tr></table>
+  </td></tr>
+  <!-- ITEM:FIM -->
+
+  <!-- Dica da semana -->
+  <tr><td class="px" style="padding:36px 40px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td class="rule" style="border-left:4px solid #1F4FE0;padding:4px 0 4px 20px;">
+        <p class="accent" style="margin:0 0 8px;font-family:'JetBrains Mono',Consolas,'Courier New',monospace;font-size:12px;line-height:18px;color:#1F4FE0;">Dica da semana</p>
+        <p class="ink" style="margin:0;font-family:Inter,Arial,sans-serif;font-size:16px;line-height:25px;color:#08080D;">{{DICA}}</p>
+      </td>
+    </tr></table>
+  </td></tr>
+
+  <!-- Assinatura e convite a responder -->
+  <tr><td class="px" style="padding:36px 40px 32px;">
+    <p class="ink" style="margin:0 0 14px;font-family:Inter,Arial,sans-serif;font-size:16px;line-height:25px;color:#08080D;">Alguma dessas mexe com a sua empresa? Responda este e-mail: eu leio todas as respostas.</p>
+    <p class="ink" style="margin:0;font-family:Inter,Arial,sans-serif;font-size:16px;line-height:25px;color:#08080D;">{{REMETENTE_NOME}}<br>{{REMETENTE_CARGO}}</p>
+  </td></tr>
+
+  <!-- Rodapé -->
+  <tr><td class="px band" style="background:#08080D;padding:24px 40px;">
+    <p style="margin:0 0 8px;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:20px;color:#F4F2EC;">
+      Você recebe porque se cadastrou {{ORIGEM_LEGIVEL}} e marcou que queria a newsletter.
+    </p>
+    <p style="margin:0;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:20px;color:#F4F2EC;">
+      <a href="{{LINK_DESCADASTRO}}" style="color:#5B7FFF;text-decoration:underline;">Descadastrar</a>
+      &nbsp;·&nbsp; <a href="https://sistemio.ai" style="color:#5B7FFF;text-decoration:underline;">sistemio.ai</a>
+    </p>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>
