@@ -100,10 +100,14 @@ const agoraEmBrasilia = () => new Intl.DateTimeFormat("pt-BR", { timeZone: "Amer
 const client = FALSO ? null : new Anthropic();
 async function chamarModelo(messages: Anthropic.MessageParam[]): Promise<Anthropic.Message> {
   if (!client) return modeloFalso(messages);
+  // O system e as ferramentas nunca mudam no meio de uma conversa: o raciocínio guardado das voltas anteriores
+  // só vale se tudo o que veio antes dele chegar igual. Rede de segurança: se não bater (ex.: mudei as
+  // INSTRUCOES e publiquei com conversas abertas), a API descarta o bloco antigo em vez de recusar o pedido.
   return client.messages.create({
     model: "claude-haiku-5-5", max_tokens: MAX_TOKENS, output_config: { effort: "low" },
-    system: `${INSTRUCOES}\n\nAgora: ${agoraEmBrasilia()} (horário de Brasília).`, tools: FERRAMENTAS, messages,
-  });
+    thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
+    system: INSTRUCOES, tools: FERRAMENTAS, messages,
+  } as Anthropic.MessageCreateParamsNonStreaming, { headers: { "anthropic-beta": "thinking-binding-controls-2026-08-01" } });
 }
 
 // Uma volta da conversa: chama o modelo, executa ferramentas, repete até ele responder em texto.
@@ -113,7 +117,8 @@ async function conversar(lead_id: string, textoDoLead: string): Promise<string> 
   // Decisões tomadas no /admin desde a última mensagem: o agente fica sabendo antes de responder.
   const avisos = db.prepare("SELECT id, texto FROM avisos WHERE lead_id = ? AND lido_pelo_modelo = 0 ORDER BY id").all(lead_id);
   const prefixo = avisos.map((a) => `[Decisão da equipe Sistemio, registrada pelo sistema: ${a.texto}]\n`).join("");
-  const novas: Anthropic.MessageParam[] = [{ role: "user", content: prefixo + textoDoLead }];
+  // A data vai junto da mensagem nova (só acrescenta), nunca no system (mudaria o começo da conversa).
+  const novas: Anthropic.MessageParam[] = [{ role: "user", content: `[Agora: ${agoraEmBrasilia()}, horário de Brasília]\n${prefixo}${textoDoLead}` }];
   const pendentes: [string, string][] = [];
   let classificacao: Record<string, unknown> | null = null;
   let resposta = "";
