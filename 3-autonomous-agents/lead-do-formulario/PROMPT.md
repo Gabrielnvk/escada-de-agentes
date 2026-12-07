@@ -1,4 +1,4 @@
-# Prompt · Órbita distante · Lead do formulário
+# Prompt · 3 · Autonomous agent · Lead do formulário
 
 Cole no **Claude Code**, numa pasta vazia. Esta órbita é código em qualquer fornecedor.
 

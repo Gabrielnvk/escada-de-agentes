@@ -1,4 +1,4 @@
-# Órbita distante · Lead do formulário → conversa com um agente na hora
+# 3 · Autonomous agent · Lead do formulário → conversa com um agente na hora
 
 **Problema:** o lead preenche o formulário do site e espera um dia pela resposta. Quando ela
 chega, é genérica. Quem responde rápido e com contexto fecha mais.
@@ -46,12 +46,28 @@ Serve para testar o fluxo e a trava, não a conversa.
 
 Para recomeçar do zero: `rm -rf estado.db saida`.
 
+### O resumo para o briefing (`GET /resumo`)
+
+O [briefing das 8h](../../2-scheduled-agents/briefing-8h/) lê este site por uma API **só de leitura**:
+
+```bash
+curl "http://localhost:3000/resumo?token=$LEITURA_TOKEN"
+```
+
+Devolve JSON com os leads das últimas 24h, os pedidos esperando aprovação e as conversas quentes
+paradas há mais de um dia. A senha de leitura não abre o `/admin`, e a do `/admin` não abre o
+`/resumo`: quem lê não aprova.
+
+As regras do agente (a constante `INSTRUCOES` em `server.ts`) são as mesmas da [skill de resposta a lead](../../1-skills/resposta-a-lead/).
+Testou a regra à mão na skill; aqui ela roda sozinha.
+
 ### Variáveis
 
 | Variável | Para quê |
 |---|---|
 | `ANTHROPIC_API_KEY` | Chave da API. Sem ela (e sem `MODELO_FALSO=1`) o servidor nem sobe |
 | `ADMIN_TOKEN` | Senha do `/admin`, mínimo 12 caracteres. Obrigatória |
+| `LEITURA_TOKEN` | Opcional. Senha só de leitura para `GET /resumo`, mínimo 12 caracteres, diferente do `ADMIN_TOKEN`. Sem ela o `/resumo` fica fechado |
 | `PORT` | Porta (padrão 3000) |
 | `LEADS_POR_DIA` | Teto de leads novos por dia (padrão 300) |
 | `REQ_POR_MINUTO_POR_IP` | Teto por IP (padrão 120). Folgado de propósito: a sala inteira no mesmo Wi-Fi sai pelo mesmo IP |

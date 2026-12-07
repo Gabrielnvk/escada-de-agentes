@@ -35,12 +35,21 @@ agente + página de aprovação), pronto para publicar.
 
 ## Exemplos
 
-| Órbita | Exemplo | Dispara | Quem vê antes de valer | Custo do erro |
+Os quatro exemplos são **o mesmo negócio visto de distâncias diferentes**: a RotaCerta, uma empresa
+fictícia de software de frota, e os leads que chegam pelo site dela. Você começa respondendo um lead
+à mão com uma skill, passa a receber um briefing todo dia, entrega a conversa para um agente e,
+por fim, põe um segundo agente para revisar o primeiro.
+
+| Pasta | Exemplo | Dispara | Quem vê antes de valer | Custo do erro |
 |---|---|---|---|---|
-| Próxima · Skill | [Ata de reunião](orbita-1-proxima/ata-de-reuniao/) | Você cola as anotações | Você, antes de mandar | Baixo |
-| Do meio · Scheduled agent | [Briefing das 8h](orbita-2-meio/briefing-8h/) | Todo dia útil às 8h | Você, quando lê o briefing | Médio: ele só lê, não age |
-| Distante · Autonomous agent | [Lead do formulário](orbita-3-distante/lead-do-formulario/) | O lead envia o formulário | Ninguém vê cada conversa. **Trava em código:** reunião e proposta só saem com aprovação no `/admin` | Alto: reunião marcada e proposta enviada não voltam |
-| Além das órbitas | [O revisor](alem-das-orbitas/revisor/) | Toda segunda | Você aprova cada mudança no prompt | Um erro afeta todas as conversas seguintes |
+| [`1-skills`](1-skills/) | [Resposta a lead](1-skills/resposta-a-lead/): você cola o lead, ele classifica e rascunha | Você | Você, antes de mandar | Baixo |
+| [`2-scheduled-agents`](2-scheduled-agents/) | [Briefing das 8h](2-scheduled-agents/briefing-8h/): agenda, e-mail e o resumo do site de leads | Todo dia útil às 8h | Você, quando lê o briefing | Médio: ele só lê, não age |
+| [`3-autonomous-agents`](3-autonomous-agents/) | [Lead do formulário](3-autonomous-agents/lead-do-formulario/): o site conversa sozinho com o lead | O lead envia o formulário | Ninguém vê cada conversa. **Trava em código:** reunião e proposta só saem com aprovação no `/admin` | Alto: reunião marcada e proposta enviada não voltam |
+| [`4-agent-system`](4-agent-system/) | [O revisor](4-agent-system/revisor/): lê as conversas e propõe mudança no prompt do agente | Toda segunda | Você aprova cada mudança no prompt | Um erro afeta todas as conversas seguintes |
+
+Como eles se falam: as regras da skill (1) são as mesmas do prompt do agente (3). O briefing (2) lê
+o resumo do site (3) por uma API só de leitura. O revisor (4) lê o banco do site (3) e propõe mudanças
+nessas mesmas regras.
 
 ## Um aviso antes de começar
 

@@ -18,6 +18,9 @@ if (ADMIN_TOKEN.length < 12) {
   console.error("Falta ADMIN_TOKEN (mínimo 12 caracteres). É a senha da página /admin.");
   process.exit(1);
 }
+// Opcional: senha SÓ DE LEITURA para o GET /resumo (o briefing da órbita do meio lê por aqui).
+// Sem ela, /resumo não existe. Nunca use a ADMIN_TOKEN no briefing: quem só lê não aprova.
+const LEITURA_TOKEN = process.env.LEITURA_TOKEN ?? "";
 
 // LIMITES para uma sala cheia (alguém VAI tentar quebrar)
 const MAX_TURNOS = 12;          // mensagens do lead por conversa
@@ -164,6 +167,22 @@ function limiteIp(req: IncomingMessage): boolean {
   return recentes.length > REQ_POR_MINUTO_POR_IP;
 }
 
+// A API só de leitura que o briefing das 8h consulta. Nada aqui escreve no banco.
+const leituraOk = (t: unknown) => LEITURA_TOKEN.length >= 12 && typeof t === "string" && t.length === LEITURA_TOKEN.length
+  && timingSafeEqual(Buffer.from(t), Buffer.from(LEITURA_TOKEN));
+function resumo() {
+  return {
+    gerado_em: new Date().toISOString(),
+    leads_ultimas_24h: db.prepare(`SELECT nome, empresa, classificacao, motivo, criado FROM leads
+      WHERE criado >= datetime('now', '-1 day') ORDER BY criado DESC`).all(),
+    pedidos_esperando_aprovacao: db.prepare(`SELECT a.tipo, a.dados, a.criado, l.nome, l.empresa FROM acoes_pendentes a
+      JOIN leads l ON l.id = a.lead_id WHERE a.status = 'pendente' ORDER BY a.criado`).all(),
+    conversas_paradas: db.prepare(`SELECT l.nome, l.empresa, l.classificacao, max(m.criado) AS ultima_mensagem FROM leads l
+      JOIN mensagens m ON m.lead_id = l.id GROUP BY l.id
+      HAVING ultima_mensagem < datetime('now', '-1 day') AND l.classificacao = 'quente' ORDER BY ultima_mensagem`).all(),
+  };
+}
+
 function paginaAdmin(): string {
   const pend = db.prepare("SELECT a.*, l.nome, l.empresa FROM acoes_pendentes a JOIN leads l ON l.id = a.lead_id WHERE status = 'pendente' ORDER BY a.id").all();
   const leads = db.prepare("SELECT * FROM leads ORDER BY criado DESC LIMIT 50").all();
@@ -184,6 +203,7 @@ createServer(async (req, res) => {
   try {
     if (rota === "GET /") return enviar(res, 200, readFileSync(join(PASTA, "index.html")), "text/html");
     if (rota === "GET /admin") return tokenOk(url.searchParams.get("token")) ? enviar(res, 200, paginaAdmin(), "text/html") : enviar(res, 401, "Sem acesso.", "text/plain");
+    if (rota === "GET /resumo") return leituraOk(url.searchParams.get("token")) ? enviar(res, 200, resumo()) : enviar(res, 401, { erro: "Sem acesso." });
     if (req.method !== "POST") return enviar(res, 404, { erro: "Não encontrado." });
     if (limiteIp(req)) return enviar(res, 429, { erro: "Muitas mensagens. Espere um minuto." });
     const corpo = await lerCorpo(req);

@@ -1,6 +1,6 @@
-# Além das órbitas · O revisor
+# 4 · Agent system · O revisor
 
-**Ideia:** um segundo agente que melhora o [agente de leads](../../orbita-3-distante/lead-do-formulario/).
+**Ideia:** um segundo agente que melhora o [agente de leads](../../3-autonomous-agents/lead-do-formulario/).
 
 ## Por que não é só mais um autonomous agent
 
