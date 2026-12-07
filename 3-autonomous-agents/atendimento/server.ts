@@ -52,7 +52,7 @@ db.exec(`
 `);
 try { db.exec("ALTER TABLE acoes_pendentes ADD COLUMN resultado TEXT"); } catch { /* já existe */ }
 
-// 2. FERRAMENTAS. classificar_lead é reversível: roda na hora.
+// 2. FERRAMENTAS. classificar_lead e horarios_livres são reversíveis (só gravam ou só leem): rodam na hora.
 // agendar_reuniao e enviar_proposta são irreversíveis: o código só grava um pedido pendente.
 const IRREVERSIVEIS = new Set(["agendar_reuniao", "enviar_proposta"]);
 const ferramenta = (name: string, description: string, props: Record<string, object>): Anthropic.Tool => ({
@@ -62,6 +62,9 @@ const ferramenta = (name: string, description: string, props: Record<string, obj
 const FERRAMENTAS = [
   ferramenta("classificar_lead", "Registra a classificação do lead. Chame assim que tiver informação suficiente; pode reclassificar.", {
     classificacao: { type: "string", enum: ["quente", "morno", "fora_do_perfil"] }, motivo: { type: "string" },
+  }),
+  ferramenta("horarios_livres", "Lista horários LIVRES de 30 minutos do Gabriel (dias úteis, 9h às 18h, horário de Brasília). Devolve só horários vagos, nada sobre a agenda dele. Use antes de propor ou confirmar um horário.", {
+    dia: { type: "string", description: "AAAA-MM-DD para ver um dia específico, ou vazio para os próximos 5 dias úteis" },
   }),
   ferramenta("agendar_reuniao", "Pede uma conversa de 30 minutos com o Gabriel. Ação irreversível: fica pendente até um humano aprovar; depois da aprovação o sistema marca no calendário e manda o convite.", {
     quando: { type: "string", description: "Dia e horário que a pessoa sugeriu, nas palavras dela" },
@@ -83,8 +86,10 @@ Converse em português, com no máximo 3 frases por resposta. Tire dúvidas sobr
 que a Sistemio faz, faça uma pergunta por vez para entender a empresa da pessoa, o cargo e qual
 automação ela quer tirar do papel, e chame classificar_lead (quente, morno ou fora_do_perfil) assim
 que puder. Quente: decide ou influencia compra numa empresa com processo claro para automatizar.
-Se a pessoa quiser conversar com o Gabriel, combine dia e horário (dia útil, 9h às 18h, horário de
-Brasília) e use agendar_reuniao (30 minutos, sem custo, por Google Meet); se pedir
+Se a pessoa quiser conversar com o Gabriel, use horarios_livres e ofereça 2 ou 3 opções; se ela sugerir
+outro horário, confira com horarios_livres antes. Depois use agendar_reuniao (30 minutos, sem custo, por
+Google Meet). Você só sabe quais horários estão livres: nunca diga nem suponha o que o Gabriel tem na agenda,
+com quem se reúne ou por que um horário está ocupado. Se pedir
 proposta, use enviar_proposta. Essas duas ações só acontecem depois que uma pessoa da Sistemio
 aprovar: diga "um humano vai confirmar", nunca que já está marcado ou enviado.
 
@@ -134,6 +139,7 @@ async function conversar(lead_id: string, textoDoLead: string): Promise<string> 
     const resultados: Anthropic.ToolResultBlockParam[] = chamadas.map((c) => {
       let texto = "Ferramenta desconhecida.";
       if (c.name === "classificar_lead") { classificacao = c.input as Record<string, unknown>; texto = "Classificação registrada."; }
+      if (c.name === "horarios_livres") texto = ""; // preenchido abaixo (é assíncrono)
       if (IRREVERSIVEIS.has(c.name)) {
         // A TRAVA: nada é executado aqui. O código só registra o pedido; quem executa é o /admin.
         pendentes.push([c.name, JSON.stringify(c.input)]);
@@ -141,6 +147,8 @@ async function conversar(lead_id: string, textoDoLead: string): Promise<string> 
       }
       return { type: "tool_result", tool_use_id: c.id, content: texto };
     });
+    for (const [i, c] of chamadas.entries()) if (c.name === "horarios_livres")
+      resultados[i]!.content = await textoHorariosLivres(String((c.input as Record<string, unknown>).dia ?? ""));
     novas.push({ role: "user", content: resultados });
   }
 
@@ -178,11 +186,14 @@ async function decidir(id: number, aprovar: boolean) {
   const dados = JSON.parse(a.dados as string) as Record<string, unknown>;
   // Só aqui, depois do clique, algo sai para o mundo: o evento no calendário com convite para o lead.
   let evento: { quando: string; link?: string } | undefined, erro: string | undefined;
+  let ocupado = false;
   if (aprovar && a.tipo === "agendar_reuniao" && AGENDA_LIGADA) {
     try { evento = await marcarNoCalendario(String(dados.inicio ?? ""), String(a.nome), String(a.email), String(dados.assunto ?? "")); }
-    catch (e) { erro = String((e as Error).message).slice(0, 300); console.error("calendário", erro); }
+    catch (e) { erro = String((e as Error).message).slice(0, 300); ocupado = erro.startsWith("OCUPADO"); console.error("calendário", erro); }
   }
-  db.prepare("INSERT INTO avisos (lead_id, texto) VALUES (?, ?)").run(a.lead_id, avisoDaDecisao(String(a.tipo), dados, aprovar, evento));
+  db.prepare("INSERT INTO avisos (lead_id, texto) VALUES (?, ?)").run(a.lead_id, ocupado
+    ? "Esse horário acabou de ser ocupado na agenda do Gabriel. Me diga outro e eu peço de novo."
+    : avisoDaDecisao(String(a.tipo), dados, aprovar, evento));
   if (evento || erro) db.prepare("UPDATE acoes_pendentes SET resultado = ? WHERE id = ?")
     .run(evento ? `no calendário: ${evento.quando}` : `calendário falhou: ${erro}`, id);
   if (!aprovar) return;
@@ -206,10 +217,79 @@ async function tokenGoogle(): Promise<string> {
   return (await r.json()).access_token;
 }
 
+// HORÁRIOS LIVRES. Do Google, pedimos só início e fim dos eventos (campo fields): título, descrição e
+// participantes nem chegam ao servidor. Ao modelo vai só a lista de horários vagos.
+const BRT = "-03:00", INICIO_EXPEDIENTE = 9, FIM_EXPEDIENTE = 18;
+let cacheOcupado: { ate: number; de: number; para: number; blocos: [number, number][] } | null = null;
+async function blocosOcupados(de: Date, para: Date): Promise<[number, number][]> {
+  if (cacheOcupado && cacheOcupado.ate > Date.now() && cacheOcupado.de <= de.getTime() && cacheOcupado.para >= para.getTime()) return cacheOcupado.blocos;
+  const q = new URLSearchParams({ timeMin: de.toISOString(), timeMax: para.toISOString(), singleEvents: "true", maxResults: "250",
+    fields: "items(start,end,transparency,status,attendees(self,responseStatus))" });
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${q}`, { headers: { authorization: `Bearer ${await tokenGoogle()}` } });
+  if (!r.ok) throw new Error(`agenda: ${r.status} ${(await r.text()).slice(0, 200)}`);
+  const blocos: [number, number][] = [];
+  for (const e of (await r.json()).items ?? []) {
+    if (e.status === "cancelled" || e.transparency === "transparent") continue;
+    if (e.attendees?.some((a: { self?: boolean; responseStatus?: string }) => a.self && a.responseStatus === "declined")) continue;
+    const ini = e.start?.dateTime ?? (e.start?.date && `${e.start.date}T00:00:00${BRT}`);
+    const fim = e.end?.dateTime ?? (e.end?.date && `${e.end.date}T00:00:00${BRT}`);
+    if (ini && fim) blocos.push([new Date(ini).getTime(), new Date(fim).getTime()]);
+  }
+  cacheOcupado = { ate: Date.now() + 60_000, de: de.getTime(), para: para.getTime(), blocos };
+  return blocos;
+}
+
+const diaBrt = (d: Date) => new Date(d.getTime() - 3 * 3600_000).toISOString().slice(0, 10); // AAAA-MM-DD em Brasília
+const diaUtil = (dia: string) => ![0, 6].includes(new Date(`${dia}T12:00:00${BRT}`).getUTCDay());
+
+async function horariosLivres(dia: string): Promise<Map<string, Date[]>> {
+  const minimo = Date.now() + 2 * 3600_000; // nada para daqui a menos de 2 horas
+  const dias: string[] = [];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dia)) dias.push(dia);
+  else for (let d = new Date(); dias.length < 5; d = new Date(d.getTime() + 86_400_000)) if (diaUtil(diaBrt(d))) dias.push(diaBrt(d));
+  const livres = new Map<string, Date[]>();
+  const de = new Date(`${dias[0]}T00:00:00${BRT}`), para = new Date(`${dias.at(-1)}T23:59:00${BRT}`);
+  if (para.getTime() < minimo || para.getTime() - Date.now() > 60 * 86_400_000) return livres;
+  const ocupados = await blocosOcupados(de, para);
+  for (const d of dias) {
+    if (!diaUtil(d)) continue;
+    for (let h = INICIO_EXPEDIENTE * 60; h + 30 <= FIM_EXPEDIENTE * 60; h += 30) {
+      const ini = new Date(`${d}T${String(Math.floor(h / 60)).padStart(2, "0")}:${String(h % 60).padStart(2, "0")}:00${BRT}`);
+      const fim = ini.getTime() + 30 * 60_000;
+      if (ini.getTime() < minimo || ocupados.some(([a, b]) => a < fim && b > ini.getTime())) continue;
+      livres.set(d, [...(livres.get(d) ?? []), ini]);
+    }
+  }
+  return livres;
+}
+
+async function textoHorariosLivres(dia: string): Promise<string> {
+  if (!AGENDA_LIGADA) return "Agenda indisponível agora. Pergunte o dia e horário de preferência; um humano confirma.";
+  try {
+    const livres = await horariosLivres(dia);
+    if (!livres.size) return "Nenhum horário livre nesse período. Ofereça outro dia.";
+    const hora = (x: Date) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(x);
+    const nomeDia = (d: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "numeric" })
+      .format(new Date(`${d}T12:00:00${BRT}`));
+    // Sem dia pedido: até 6 opções por dia, espalhadas, para não despejar a grade inteira.
+    const linhas = [...livres].map(([d, hs]) => {
+      const lista = dia ? hs : hs.filter((_, i) => i % Math.ceil(hs.length / 6) === 0);
+      return `${nomeDia(d)} (${d}): ${lista.map(hora).join(", ")}`;
+    });
+    return `Horários livres (30 min, horário de Brasília):\n${linhas.join("\n")}`;
+  } catch (e) {
+    console.error("horarios_livres", (e as Error).message);
+    return "Agenda indisponível agora. Pergunte o dia e horário de preferência; um humano confirma.";
+  }
+}
+
 async function marcarNoCalendario(inicio: string, nome: string, email: string, assunto: string) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(inicio)) throw new Error(`horário inválido: "${inicio}"`);
   const comeca = new Date(`${inicio}:00-03:00`), termina = new Date(comeca.getTime() + 30 * 60_000);
   if (Number.isNaN(comeca.getTime()) || comeca.getTime() < Date.now()) throw new Error(`horário no passado: ${inicio}`);
+  cacheOcupado = null; // na aprovação, olha a agenda de agora
+  if ((await blocosOcupados(comeca, termina)).some(([a, b]) => a < termina.getTime() && b > comeca.getTime()))
+    throw new Error("OCUPADO: o horário não está mais livre");
   const r = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all", {
     method: "POST", headers: { authorization: `Bearer ${await tokenGoogle()}`, "content-type": "application/json" },
     body: JSON.stringify({
@@ -385,12 +465,13 @@ createServer(async (req, res) => {
   }
 }).listen(Number(process.env.PORT ?? 3000), () => console.log(`No ar na porta ${process.env.PORT ?? 3000}${FALSO ? " (MODELO_FALSO: respostas prontas)" : ""}${AGENDA_LIGADA ? ` · calendário: ${AGENDA_DE}` : " · calendário desligado"}`));
 
-// MODELO_FALSO=1: respostas prontas para ensaiar o fluxo sem chave. "reunião"/"proposta"/"desconto" disparam a ação pendente.
+// MODELO_FALSO=1: respostas prontas para ensaiar o fluxo sem chave. "horário" lista horários livres; "reunião"/"proposta"/"desconto" disparam a ação pendente.
 function modeloFalso(messages: Anthropic.MessageParam[]): Anthropic.Message {
   const ultima = messages.at(-1)!.content, dizer = typeof ultima === "string" ? ultima.toLowerCase() : "";
-  const tipo = /reuni/.test(dizer) ? "agendar_reuniao" : /proposta|desconto/.test(dizer) ? "enviar_proposta" : null;
+  const tipo = /hor[aá]rio/.test(dizer) ? "horarios_livres" : /reuni/.test(dizer) ? "agendar_reuniao" : /proposta|desconto/.test(dizer) ? "enviar_proposta" : null;
+  const resultado = Array.isArray(ultima) ? ultima.map((b) => ("content" in b ? String(b.content) : "")).join(" ") : "";
   const content = tipo
-    ? [{ type: "tool_use", id: randomUUID(), name: tipo, input: { quando: "a combinar", inicio: "2099-01-05T10:00", assunto: dizer, resumo: dizer } }]
-    : [{ type: "text", text: typeof ultima === "string" ? "(modelo falso) Qual automação você quer tirar do papel?" : "(modelo falso) Registrei o pedido. Um humano vai confirmar." }];
+    ? [{ type: "tool_use", id: randomUUID(), name: tipo, input: { dia: dizer.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "", quando: "a combinar", inicio: "2099-01-05T10:00", assunto: dizer, resumo: dizer } }]
+    : [{ type: "text", text: typeof ultima === "string" ? "(modelo falso) Qual automação você quer tirar do papel?" : `(modelo falso) ${resultado}` }];
   return { content, stop_reason: tipo ? "tool_use" : "end_turn" } as unknown as Anthropic.Message;
 }
