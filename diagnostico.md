@@ -1,4 +1,4 @@
-# Diagnóstico: em que degrau está a sua automação?
+# Diagnóstico: em que órbita está a sua automação?
 
 Uma automação por folha. Leva 10 minutos.
 
@@ -16,36 +16,48 @@ Uma automação por folha. Leva 10 minutos.
 
 Marque uma opção por linha.
 
-| Pergunta | Degrau 1 | Degrau 2 | Degrau 3 |
+| Pergunta | Próxima · Skill | Do meio · Scheduled agent | Distante · Autonomous agent |
 |---|---|---|---|
-| **Quem dispara?** | [ ] Uma pessoa, quando precisa | [ ] Um horário fixo | [ ] Um evento (formulário, e-mail, mudança num sistema) |
-| **Onde fica o estado?** | [ ] Não precisa guardar nada, ou fica no Drive/e-mail | [ ] Uma planilha basta | [ ] Precisa de banco de dados (muitos escritores, muito volume, histórico auditável) |
-| **Quanto custa um erro?** | [ ] Baixo, alguém revisa | [ ] Médio, dá para refazer | [ ] Irreversível (dinheiro, cliente, dado pessoal, reputação) |
+| **Quem dispara?** | [ ] Eu, quando preciso | [ ] Um horário fixo | [ ] Um evento (formulário, e-mail, mudança num sistema) |
+| **Quem vê o resultado antes de valer?** | [ ] Eu, toda vez | [ ] Eu, depois | [ ] Ninguém vê cada rodada |
+| **Quanto custa um erro?** | [ ] Baixo, eu reviso | [ ] Médio, dá para refazer | [ ] Não volta (dinheiro, cliente, dado pessoal, reputação) |
 
-**Meu degrau** (a marcação mais à direita em qualquer linha): ____
+**Minha órbita** (a marcação mais à direita em qualquer linha): ____
 
-## 3. Dá para descer um degrau?
+## 3. O que ele precisa alcançar?
 
-- Qual é a ação irreversível, se houver? 
+Marque o que a automação precisa ler ou escrever (veja [`conexoes.md`](conexoes.md)).
+
+| Fonte | Qual | Só ler ou escrever? |
+|---|---|---|
+| [ ] MCP pronto (Gmail, Agenda, Drive, Slack…) |  |  |
+| [ ] API da empresa, como MCP |  |  |
+| [ ] Banco de dados da empresa |  |  |
+
+Toda linha marcada como **escrever** é candidata a trava.
+
+## 4. Dá para trazer para mais perto?
+
+- Qual é a ação irreversível, se houver?
 
   > 
 
-- Uma pessoa pode aprovar só esse passo? Se sim, o degrau cai para: ____
+- Uma pessoa pode aprovar só esse passo? Se sim, a órbita fica: ____
 - O gatilho precisa mesmo ser um evento, ou uma rodada por dia resolve? Se resolve: ____
 
-## 4. A trava (só se continuou no Degrau 3)
+## 5. A trava (só se continuou na órbita distante)
 
-Escreva a regra em uma frase, no formato **"bloquear X quando Y"**
-(ex.: "bloquear o envio quando o e-mail não tiver sido aprovado por uma pessoa"):
+Escreva a regra em uma frase, no formato **"bloquear X até Y aprovar"**
+(ex.: "bloquear o envio da proposta até o gerente comercial aprovar"):
 
 > 
 
-## 5. Dados
+## 6. Dados
 
 - [ ] A automação **não** toca dado sensível (saúde, biometria, religião etc., art. 11 da LGPD).
-- [ ] Sei quem pode ver a planilha ou a ferramenta onde o estado fica.
+- [ ] Sei quem pode ver os dados que o agente lê e escreve.
 
-## 6. Próximo passo
+## 7. Próximo passo
 
 | O quê | Dono | Até quando |
 |---|---|---|

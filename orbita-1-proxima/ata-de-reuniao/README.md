@@ -1,11 +1,11 @@
-# Degrau 1 · Ata de reunião
+# Órbita próxima · Ata de reunião
 
 **Problema:** depois de toda reunião alguém gasta 30 a 40 minutos escrevendo a ata, e os
 próximos passos saem sem dono ou sem prazo.
 
-## Por que é Degrau 1
+## Por que é órbita próxima
 
-| Pergunta | Resposta | Degrau |
+| Pergunta | Resposta | Órbita |
 |---|---|---|
 | Quem dispara? | Você, colando as anotações no chat | 1 |
 | Onde fica o estado? | Em lugar nenhum: a ata volta para você | 1 |

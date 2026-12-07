@@ -1,4 +1,4 @@
-# Prompt para construir ao vivo — Degrau 1
+# Prompt · Órbita próxima · Ata de reunião
 
 Cole no Claude (claude.ai ou app). Funciona igual no ChatGPT e no Gemini; lá o resultado
 vira as instruções de um GPT/Gem em vez de uma skill.

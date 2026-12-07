@@ -1,4 +1,4 @@
-# Degrau 3 · Lead do formulário → conversa com um agente na hora
+# Órbita distante · Lead do formulário → conversa com um agente na hora
 
 **Problema:** o lead preenche o formulário do site e espera um dia pela resposta. Quando ela
 chega, é genérica. Quem responde rápido e com contexto fecha mais.
@@ -175,11 +175,11 @@ Muda a biblioteca de chamada do modelo (OpenAI ou Google), com o mesmo recurso d
 Ferramentas de blocos (n8n, Make, Zapier) também servem, com a ação atrás de um bloco de
 aprovação, mas aí o código é delas.
 
-## Dá para descer um degrau?
+## Dá para trazer para mais perto?
 
 Sim, se o volume for baixo: troque a conversa ao vivo por "uma vez por dia, leia os formulários
-novos" (Degrau 2) e entregue os rascunhos numa planilha para alguém responder à mão. Suba para o
-Degrau 3 quando o tempo de resposta passar a importar.
+novos" (órbita do meio) e entregue os rascunhos para alguém responder à mão. Afaste para a órbita
+distante quando o tempo de resposta passar a importar.
 
 ## Dados
 

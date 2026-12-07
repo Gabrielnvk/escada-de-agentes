@@ -1,4 +1,4 @@
-// Degrau 3: o lead preenche o formulário (evento) e um agente conversa com ele na hora.
+// Órbita distante: o lead preenche o formulário (evento) e um agente conversa com ele na hora.
 // Estado próprio (SQLite). Ações irreversíveis viram linha pendente: só um humano executa.
 import Anthropic from "@anthropic-ai/sdk";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";

@@ -1,6 +1,6 @@
-# Prompt para construir ao vivo — Degrau 3
+# Prompt · Órbita distante · Lead do formulário
 
-Cole no **Claude Code**, numa pasta vazia. Este degrau é código em qualquer fornecedor.
+Cole no **Claude Code**, numa pasta vazia. Esta órbita é código em qualquer fornecedor.
 
 ```
 Crie um site pequeno em Node 24: um arquivo server.ts (node:http, sem Express), um index.html
