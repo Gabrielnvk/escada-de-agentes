@@ -430,7 +430,7 @@ function painelObservabilidade(): string {
 ${ferramentas.size ? `<p class="sub" style="margin-top:14px">Ferramentas pedidas: ${[...ferramentas].sort((a, b) => b[1] - a[1]).map(([f, n]) => `<span class="tag">${esc(f)} ${n}</span>`).join(" ")}</p>` : ""}
 ${feed.length ? `<table class="feed"><tr><th>Hora</th><th>Pessoa</th><th>Evento</th><th>Detalhe</th><th>Tempo</th><th>Custo</th></tr>${feed.map((e) => `<tr><td class="mono">${esc(hora(e.criado))}</td><td>${esc(primeiroNome(e.nome) || "—")}</td><td><span class="tag ev-${esc(e.tipo)}">${esc(e.tipo)}</span></td><td>${esc(e.detalhe)}</td><td class="mono">${e.ms != null ? esc(seg(Number(e.ms))) : ""}</td><td class="mono">${e.custo != null ? esc(usd(Number(e.custo))) : ""}</td></tr>`).join("")}</table>` : `<p class="vazio">Nenhum evento ainda.</p>`}`;
 }
-function paginaAdmin(): string {
+function paginaAdmin(aba = "aprovacoes"): string {
   const pend = db.prepare("SELECT a.*, l.nome, l.empresa FROM acoes_pendentes a JOIN leads l ON l.id = a.lead_id WHERE status = 'pendente' ORDER BY a.id").all();
   const feitas = db.prepare("SELECT a.*, l.nome FROM acoes_pendentes a JOIN leads l ON l.id = a.lead_id WHERE status != 'pendente' ORDER BY a.decidido DESC LIMIT 8").all();
   const leads = db.prepare("SELECT * FROM leads ORDER BY criado DESC LIMIT 50").all();
@@ -438,6 +438,8 @@ function paginaAdmin(): string {
     `<form method="post" action="/admin/decidir"><input type="hidden" name="token" value="${esc(ADMIN_TOKEN)}">` +
     `<input type="hidden" name="id" value="${esc(id)}"><button class="${d}" name="decisao" value="${d}">${d === "aprovar" ? "Aprovar" : "Recusar"}</button></form>`).join("");
   const dados = (j: unknown) => { try { return Object.values(JSON.parse(String(j))).map((v) => esc(v)).join(" · "); } catch { return esc(j); } };
+  const tabelaConversas = `${leads.length ? `<table><tr><th>Pessoa</th><th>Empresa</th><th>Classificação</th><th>Mensagens</th></tr>
+${leads.map((l) => `<tr><td>${esc(primeiroNome(l.nome))}</td><td>${esc(l.empresa)}</td><td><span class="tag ${esc(l.classificacao ?? "")}">${esc(String(l.classificacao ?? "…").replace("_", " "))}</span><div class="sub" style="margin-top:6px">${esc(l.motivo)}</div></td><td>${esc(l.turnos)}</td></tr>`).join("")}</table>` : `<p class="vazio">Ninguém conversou ainda.</p>`}`;
   return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="10">
 <title>Admin · Sistemio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -470,6 +472,7 @@ th{font:500 12px/1 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform
 .quente{color:#fff;background:var(--accent);border-color:var(--accent)}
 .morno{color:var(--accent-light);border-color:var(--accent-light)}
 .aprovada{color:var(--accent-light)}.recusada{color:var(--error)}
+.abas{display:flex;gap:8px;margin-top:28px;border-bottom:1px solid var(--line)}.abas a{color:var(--muted);text-decoration:none;font:600 16px/1 Inter,system-ui,sans-serif;padding:14px 18px;border-bottom:2px solid transparent;margin-bottom:-1px}.abas a.ativa{color:var(--ink);border-bottom-color:var(--accent)}.abas a:hover{color:var(--ink)}
 .metricas{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
 .num{font:700 30px/1 'Inter Tight',system-ui,sans-serif;letter-spacing:-.02em;white-space:nowrap}
 .alerta{border-color:var(--error)}.alerta .num{color:var(--error)}
@@ -479,14 +482,15 @@ th{font:500 12px/1 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform
 </style>
 <div class="top"><div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-16 50 50)"><ellipse cx="50" cy="50" rx="40" ry="19" fill="none" stroke="#F4F2EC" stroke-opacity=".3" stroke-width="2.6"/><circle cx="82.77" cy="60.90" r="6" fill="#5B7FFF"/></g><circle cx="50" cy="50" r="10" fill="#1F4FE0"/></svg>Sistemio</div>
 <div class="k">Admin · atualiza a cada 10 s · ${leads.length} conversas</div></div>
+<nav class="abas">${[["aprovacoes", `Aprovações${pend.length ? ` (${pend.length})` : ""}`], ["observabilidade", "Observabilidade"], ["conversas", `Conversas (${leads.length})`]]
+  .map(([a, r]) => `<a href="/admin?token=${encodeURIComponent(ADMIN_TOKEN)}&aba=${a}" class="${a === aba ? "ativa" : ""}">${esc(r)}</a>`).join("")}</nav>
+${aba === "observabilidade" ? painelObservabilidade() : aba === "conversas" ? `<h2>Conversas</h2>${tabelaConversas}` : `
 <h1>${pend.length ? `${pend.length} pedido${pend.length > 1 ? "s" : ""} esperando você` : "Nada esperando aprovação"}</h1>
 <p class="sub">O agente pediu. Nada acontece até alguém clicar em Aprovar.</p>
 ${pend.length ? `<div class="grid">${pend.map((a) => `<div class="card pend"><div class="k">#${esc(a.id)} · ${esc(ROTULO[String(a.tipo)] ?? a.tipo)} · pendente</div>
 <div class="quem">${esc(primeiroNome(a.nome))}${a.empresa ? ` <span class="sub">· ${esc(a.empresa)}</span>` : ""}</div><div class="sub">${dados(a.dados)}</div><div class="acoes">${botoes(a.id)}</div></div>`).join("")}</div>` : ""}
 ${feitas.length ? `<h2>Decididos</h2><table><tr><th>#</th><th>Pessoa</th><th>Pedido</th><th>Decisão</th></tr>${feitas.map((a) => `<tr><td>${esc(a.id)}</td><td>${esc(primeiroNome(a.nome))}</td><td>${esc(ROTULO[String(a.tipo)] ?? a.tipo)}</td><td class="${esc(a.status)}">${esc(a.status)}${a.resultado ? `<div class="sub">${esc(a.resultado)}</div>` : ""}</td></tr>`).join("")}</table>` : ""}
-${painelObservabilidade()}
-<h2>Conversas</h2>${leads.length ? `<table><tr><th>Pessoa</th><th>Empresa</th><th>Classificação</th><th>Mensagens</th></tr>
-${leads.map((l) => `<tr><td>${esc(primeiroNome(l.nome))}</td><td>${esc(l.empresa)}</td><td><span class="tag ${esc(l.classificacao ?? "")}">${esc(String(l.classificacao ?? "…").replace("_", " "))}</span><div class="sub" style="margin-top:6px">${esc(l.motivo)}</div></td><td>${esc(l.turnos)}</td></tr>`).join("")}</table>` : `<p class="vazio">Ninguém conversou ainda.</p>`}
+`}
 </html>`;
 }
 
@@ -495,7 +499,7 @@ createServer(async (req, res) => {
   const rota = `${req.method} ${url.pathname}`;
   try {
     if (rota === "GET /") return enviar(res, 200, readFileSync(join(PASTA, "index.html")), "text/html");
-    if (rota === "GET /admin") return tokenOk(url.searchParams.get("token")) ? enviar(res, 200, paginaAdmin(), "text/html") : enviar(res, 401, "Sem acesso.", "text/plain");
+    if (rota === "GET /admin") return tokenOk(url.searchParams.get("token")) ? enviar(res, 200, paginaAdmin(url.searchParams.get("aba") ?? "aprovacoes"), "text/html") : enviar(res, 401, "Sem acesso.", "text/plain");
     if (rota === "GET /avisos") { // o id da conversa (UUID) é a senha: só quem conversa vê os próprios avisos
       const depois = Number(url.searchParams.get("depois") ?? 0) || 0;
       return enviar(res, 200, db.prepare("SELECT id, texto FROM avisos WHERE lead_id = ? AND id > ? ORDER BY id")
