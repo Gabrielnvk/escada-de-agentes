@@ -1,5 +1,5 @@
 {
-  "name": "lead-do-formulario",
+  "name": "atendimento",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },
